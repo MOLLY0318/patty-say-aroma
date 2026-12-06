@@ -15,7 +15,7 @@
     <div class="top-row"><a href="../index.html" aria-label="海賊嫚說芳療官網首頁"><img src="../logo-year-rings-white-gold-v2.png" alt="海賊嫚說芳療"></a><a class="top-link" href="../index.html">前往官網 →</a></div>
     <p class="eyebrow">CO-LEARNING</p>
     <h1>精油側寫共學｜成員專區</h1>
-    <p class="sub">簽到、累積次數、回放和作業，都在這裡。</p>
+    <p class="sub">簽到、累積次數和證照進度，都在這裡。作業照舊交在 LINE 記事本。</p>
   </div>
 </header>
 <main>
@@ -27,7 +27,7 @@
   <p class="muted hidden" id="loading">載入中…</p>
 
   <section class="card hidden" id="step-name">
-    <h2>看回放、交作業、看累積</h2>
+    <h2>看累積次數與證照進度</h2>
     <p class="muted">點自己的名字，輸入你的 4 碼密碼；第一次使用會請你先設定一組。簽到不用密碼，用上面的「今天的共學簽到」就好。</p>
     <select id="names" class="name-select" aria-label="選自己的名字"></select>
     <div class="alert hidden" id="name-err"></div>
@@ -76,7 +76,7 @@
 
   <section class="card hidden" id="step-list">
     <h2>每一場共學</h2>
-    <p class="muted">回放影片放在老師的雲端，由老師用 email 開放給大家；打不開請直接跟老師說。作業上傳後，共學成員都看得到，請先拿掉個案的真實姓名和可辨識的細節。</p>
+    <p class="muted">回放影片放在老師的雲端，由老師用 email 開放給大家；打不開請直接跟老師說。作業照舊交在共學 LINE 群組的記事本，這個頁面只做次數統計。</p>
     <div id="sessions"></div>
     <div class="alert hidden" id="list-err"></div>
   </section>
@@ -207,7 +207,7 @@ function render() {
   // 還沒成立的場次與原因（2026-12-06 Molly：每一場沒成立的原因都寫出來，讓本人自己舉證）
   const nos = CL.sessionNos(d.sessions);
   const notYet = sorted().slice().reverse().filter(s => CL.window(s).close < Date.now() && sm.start && s.date >= sm.start && d.mine[s.id] && !d.mine[s.id].counts); // 第一次共學之前的場次不列
-  if (notYet.length) $('count').innerHTML += `<h3>還沒算進去的場次（${notYet.length} 場）</h3><p class="hint">有參加的證明（聊天室或會議截圖、作業），請傳給小馨子，確認後就會算進去。</p>` +
+  if (notYet.length) $('count').innerHTML += `<h3>還沒算進去的場次（${notYet.length} 場）</h3><p class="hint">作業照舊交在 LINE 記事本；有參加的截圖（聊天室或會議畫面），請傳給小馨子，確認後就會算進去。</p>` +
     `<ul class="dl">${notYet.map(s => `<li><span><span class="badge">${esc(nos[s.id] || '')}</span> ${ymd(s.date)}（${weekday(s.date)}）<br><small>${esc(whyNot(s, d.mine[s.id]))}</small></span></li>`).join('')}</ul>`;
   // 每一場
   const hwBy = {};
@@ -225,14 +225,9 @@ function render() {
       `${photo ? `<a class="btn ghost" href="${esc(photo)}" target="_blank" rel="noopener">當天合照</a>` : ''}</div>` +
       (s.cases || []).map((c, i, all) => `<p><b>${all.length > 1 ? `個案 ${i + 1}` : '這場的個案'}</b><br>根源 ${esc(c.oils[0] || '－')}｜過程 ${esc(c.oils[1] || '－')}｜現況 ${esc(c.oils[2] || '－')}</p>`).join('') +
       (s.note ? `<p class="muted">${esc(s.note)}</p>` : '') +
-      (st && !st.counts && (s.old || st.label === '待確認') ? `<p class="err" style="display:block">這場還沒算：${esc(whyNot(s, st))}。有參加的證明（截圖或作業），請直接傳給小馨子。</p>` : '') +
+      (st && !st.counts && (s.old || st.label === '待確認') ? `<p class="err" style="display:block">這場還沒算：${esc(whyNot(s, st))}。作業照舊交在 LINE 記事本；有參加的截圖請傳給小馨子。</p>` : '') +
       (s.old ? `<p class="hint">這是系統上線前的舊紀錄，次數依小馨子整理的簽到表與截圖；有不對的地方請跟小馨子說。</p></div></div>` : '') +
-      (s.old ? '' : `<h3>作業（${hws.length} 份）</h3>` +
-      (hws.length ? `<ul class="dl">${hws.map(h => `<li><span>${esc(h.name)}<br><small class="muted">${esc(h.file)}</small></span><button type="button" class="btn" data-hw="${esc(h.id)}">打開</button></li>`).join('')}</ul>` : '<p class="muted">還沒有人交作業。</p>') +
-      (d.hwOpen ? `<label class="btn upload">${mineHw.length ? '再交一份' : '上傳我的作業'}<input type="file" data-up="${esc(s.id)}" accept=".pdf,.doc,.docx,image/*" hidden></label>` +
-        `<p class="hint">PDF、Word 或照片，10MB 以內。上傳前請拿掉個案的真實姓名和可辨識的細節。</p>`
-        : '<p class="hint">作業區還沒開放，開放後會通知大家。</p>') +
-      `</div></div>`);
+      (s.old ? '' : '<p class="hint">作業照舊交在共學 LINE 群組的記事本，這裡只做次數統計。</p></div></div>');
   }).join('') || '<p class="muted">還沒有共學紀錄。</p>';
 }
 
