@@ -7,7 +7,7 @@
 <title>學員專區｜海賊嫚說芳療</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=14">
+<link rel="stylesheet" href="style.css?v=15">
 </head>
 <body>
 <header class="top">
@@ -72,7 +72,7 @@
     <div id="oil-wrap" class="hidden">
       <h3>③ 植物油 100ml 要用哪一種？</h3>
       <div class="choices" id="oils"></div>
-      <p class="hint">選普羅芳的，請在 12/8（二）晚上 8 點前選好，小馨子統一叫貨，上課時拿給你。精油在現場抽完再決定用自己的或老師的。</p>
+      <p class="hint">植物油週三班、週六班都請在 <b>12/8（二）晚上 8 點前</b>選好，之後就不能再改（小馨子週三下午要把油帶過去）。精油在現場抽完再決定用自己的或老師的。</p>
     </div>
 
     <h3>想跟老師說的話（可不填）</h3>
@@ -138,7 +138,7 @@
   </section>
 </main>
 
-<script src="common.js?v=14"></script>
+<script src="common.js?v=15"></script>
 <script>
 const $ = id => document.getElementById(id);
 const store = {
@@ -259,6 +259,8 @@ function renderSession() {
   renderChoices();
 }
 
+function oilClosed(s) { return !!(s.oilOrderBy && Date.now() > new Date(s.oilOrderBy).getTime()); }
+
 function summary(m, s) {
   if (m.day === '請假') return s.noReplay ? '請假（這堂沒有回放）' : '請假，看回放';
   const oil = m.oil ? `・植物油：${m.oil}` : '';
@@ -298,11 +300,11 @@ function renderChoices() {
   const needOil = !!(s.oils && needMode);
   show('oil-wrap', needOil);
   if (needOil) {
-    const orderClosed = s.oilOrderBy && now > new Date(s.oilOrderBy).getTime();
+    const closed = oilClosed(s);
     $('oils').innerHTML = s.oils.map(o => {
-      const off = locked || (o.order && orderClosed && state.oil !== o.v);
-      return `<button type="button" class="choice" data-oil="${esc(o.v)}" aria-pressed="${state.oil === o.v}" ${off ? 'disabled' : ''}>${o.img ? `<img class="oil-img" src="${esc(o.img)}" alt="${esc(o.t)}">` : ''}${esc(o.t)}<small>${esc(o.sub)}</small>${o.order && orderClosed ? '<small>已截止叫貨</small>' : ''}</button>`;
-    }).join('');
+      const off = locked || (closed && state.oil !== o.v);
+      return `<button type="button" class="choice" data-oil="${esc(o.v)}" aria-pressed="${state.oil === o.v}" ${off ? 'disabled' : ''}>${o.img ? `<img class="oil-img" src="${esc(o.img)}" alt="${esc(o.t)}">` : ''}${esc(o.t)}<small>${esc(o.sub)}</small></button>`;
+    }).join('') + (closed ? `<p class="muted" style="flex-basis:100%">植物油已在 12/8（二）晚上 8 點截止${state.oil ? '' : '，還沒選的請直接私訊小馨子'}。</p>` : '');
   }
 }
 
@@ -312,7 +314,7 @@ async function submit() {
   if (!state.day) { $('form-err').textContent = '請先選這堂上哪一天。'; show('form-err'); return; }
   if (state.day !== '請假' && !s.modes.includes(state.mode)) { $('form-err').textContent = '請選上課方式。'; show('form-err'); return; }
   const oil = (s.oils && state.day !== '請假') ? state.oil : '';
-  if (s.oils && state.day !== '請假' && !oil) { $('form-err').textContent = '請選植物油要用哪一種。'; show('form-err'); return; }
+  if (s.oils && state.day !== '請假' && !oil && !oilClosed(s)) { $('form-err').textContent = '請選植物油要用哪一種。'; show('form-err'); return; }
   $('submit').disabled = true;
   try {
     const r = await api({ action: 'submit', name: state.name, pin: state.pin, session: s.key, day: state.day, mode: state.mode, oil, note: $('note').value.trim() });
