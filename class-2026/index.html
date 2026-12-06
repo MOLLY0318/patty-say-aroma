@@ -7,7 +7,7 @@
 <title>學員專區｜海賊嫚說芳療</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <header class="top">
@@ -85,6 +85,19 @@
     <div id="after-dl"></div>
   </section>
 
+  <!-- 配方（第4堂） -->
+  <section class="card hidden" id="step-recipe">
+    <h2>我的精油側寫配方</h2>
+    <p class="muted">抽完精油後，依<b>根源 → 過程 → 目的地</b>的順序選出你的三支油，填上滴數，再選用自己的還是老師的。植物油會自動帶入你在出席表單選的那一項。填完還可以改，以最後一次為準。</p>
+    <div id="recipe-rows"></div>
+    <div class="recipe-plant" id="recipe-plant"></div>
+    <h3>材料費</h3>
+    <div id="recipe-cost"></div>
+    <button class="btn" type="button" id="recipe-btn">儲存我的配方</button>
+    <div class="alert hidden" id="recipe-err"></div>
+    <div class="ok hidden" id="recipe-ok"></div>
+  </section>
+
   <!-- 4. 講義 -->
   <section class="card hidden" id="step-dl">
     <h2>我的講義</h2>
@@ -138,7 +151,7 @@
   </section>
 </main>
 
-<script src="common.js?v=17"></script>
+<script src="common.js?v=18"></script>
 <script>
 const $ = id => document.getElementById(id);
 const store = {
@@ -146,8 +159,8 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
-const state = { roster: [], name: '', pin: '', claimed: false, agreed: false, latest: {}, handouts: [], idx: currentIndex(), day: '', mode: '' };
-const LOGGED_IN = ['step-form', 'step-dl', 'step-info'];
+const state = { roster: [], name: '', pin: '', claimed: false, agreed: false, latest: {}, handouts: [], idx: currentIndex(), day: '', mode: '', recipe: null, prices: {}, draft: null };
+const LOGGED_IN = ['step-form', 'step-recipe', 'step-dl', 'step-info'];
 
 function show(id, on = true) { $(id).classList.toggle('hidden', !on); }
 function only(ids) {
@@ -228,16 +241,17 @@ async function login(name, pin) {
   const r = await api({ action: 'login', name, pin });
   if (!r.ok) { state.lastError = r.error; return false; }
   state.name = name; state.pin = pin; state.latest = r.latest || {}; state.handouts = r.handouts || []; state.agreed = !!r.agreed;
+  state.recipe = r.recipe || null; state.prices = r.prices || {}; state.draft = null;
   store.set('cls_name', name); store.set('cls_pin', pin);
   $('hello').textContent = name + '，你好';
   only(LOGGED_IN);
-  renderTabs(); renderSession(); renderHandouts();
+  renderTabs(); renderSession(); renderHandouts(); renderRecipe();
   return true;
 }
 
 function logout() {
   store.del('cls_name'); store.del('cls_pin');
-  state.name = ''; state.pin = ''; state.latest = {}; state.handouts = []; state.agreed = false;
+  state.name = ''; state.pin = ''; state.latest = {}; state.handouts = []; state.agreed = false; state.recipe = null; state.prices = {}; state.draft = null;
   loadRoster();
 }
 
@@ -320,7 +334,7 @@ async function submit() {
     const r = await api({ action: 'submit', name: state.name, pin: state.pin, session: s.key, day: state.day, mode: state.mode, oil, note: $('note').value.trim() });
     if (!r.ok) throw new Error(r.error);
     state.latest = r.latest || state.latest; state.handouts = r.handouts || state.handouts;
-    renderSession(); renderHandouts();
+    renderSession(); renderHandouts(); renderRecipe();
     $('form-ok').textContent = `已收到！${s.key}：${summary(state.latest[s.key], s)}。謝謝你，老師那邊已經看得到了。`;
     show('form-ok');
     const these = state.handouts.filter(h => h.session === s.key);
@@ -336,6 +350,66 @@ async function submit() {
       : '送出失敗，請再按一次；一直不行請找小馨子。';
     show('form-err');
   } finally { $('submit').disabled = lockedPrev(); }
+}
+
+// ---------- 配方（第4堂） ----------
+function recipeOpen() { return Date.now() >= new Date(RECIPE.opens).getTime(); }
+function myPlant() {
+  const m = state.latest[RECIPE.session];
+  return m && m.day !== '請假' ? (m.oil || '') : '';
+}
+function renderRecipe() {
+  const open = recipeOpen();
+  show('step-recipe', open);
+  if (!open) return;
+  if (!state.draft) {
+    const src = (state.recipe && state.recipe.slots) || [];
+    state.draft = RECIPE.slots.map((_, i) => Object.assign({ oil: '', drops: '', src: '' }, src[i] || {}));
+  }
+  const sorted = RECIPE.oils.slice().sort(new Intl.Collator('zh-TW-u-co-stroke').compare);
+  $('recipe-rows').innerHTML = RECIPE.slots.map((label, i) => {
+    const x = state.draft[i];
+    const opts = sorted.map(o => {
+      const taken = state.draft.some((y, j) => j !== i && y.oil === o);
+      return `<option value="${esc(o)}" ${x.oil === o ? 'selected' : ''} ${taken ? 'disabled' : ''}>${esc(o)}</option>`;
+    }).join('');
+    return `<div class="recipe-row"><h3>${'①②③'[i]} ${label}</h3>` +
+      `<div class="recipe-line"><select data-i="${i}" data-k="oil" aria-label="${label}的精油"><option value="">選精油</option>${opts}</select>` +
+      `<label class="drops"><input type="number" inputmode="numeric" min="1" max="60" step="1" data-i="${i}" data-k="drops" value="${esc(x.drops)}" aria-label="${label}的滴數"> 滴</label></div>` +
+      `<div class="choices">${['自己', '老師'].map(v => `<button type="button" class="choice" data-i="${i}" data-src="${v}" aria-pressed="${x.src === v}">用${v}的</button>`).join('')}</div></div>`;
+  }).join('');
+  const plant = myPlant();
+  $('recipe-plant').innerHTML = `<p><b>植物油 100ml：</b>${plant ? esc(plant) : '還沒選（第4堂出席表單第③題）'}</p>`;
+  renderRecipeCost();
+}
+function renderRecipeCost() {
+  const c = recipeCost({ slots: state.draft.map(x => Object.assign({}, x, { drops: Number(x.drops) || 0 })) }, myPlant(), state.prices);
+  if (!c.lines.length) { $('recipe-cost').innerHTML = '<p class="muted">目前都用自己的材料，不用付材料費。</p>'; return; }
+  $('recipe-cost').innerHTML = `<table class="cost"><tbody>${c.lines.map(l =>
+    `<tr><td>${esc(l.label)}${l.note ? `<small>${esc(l.note)}</small>` : ''}</td><td class="amt">${money(l.amount)}</td></tr>`).join('')}</tbody>` +
+    `<tfoot><tr><td>合計</td><td class="amt">${c.pending ? '待老師定價' : money(c.total)}</td></tr></tfoot></table>` +
+    (c.pending ? '<p class="muted">老師定好價格後，這裡會自動算出來，重新整理頁面就看得到。</p>' : '');
+}
+async function saveRecipe() {
+  show('recipe-err', false); show('recipe-ok', false);
+  const d = state.draft;
+  for (let i = 0; i < 3; i++) {
+    const n = Number(d[i].drops);
+    if (!d[i].oil || !(n >= 1 && n <= 60 && Math.floor(n) === n) || !d[i].src) {
+      $('recipe-err').textContent = `請把「${RECIPE.slots[i]}」的精油、滴數（1～60 滴）和用誰的油都填好。`; show('recipe-err'); return;
+    }
+  }
+  $('recipe-btn').disabled = true;
+  try {
+    const r = await api({ action: 'recipe', name: state.name, pin: state.pin, slots: d.map(x => ({ oil: x.oil, drops: Number(x.drops), src: x.src })) });
+    if (!r.ok) throw new Error(r.error);
+    state.recipe = r.recipe; state.prices = r.prices || state.prices; state.draft = null;
+    renderRecipe();
+    $('recipe-ok').textContent = '已儲存！老師和小馨子那邊看得到你的配方了。'; show('recipe-ok');
+  } catch (e) {
+    $('recipe-err').textContent = e.message === 'notyet' ? '第4堂上課當天才開放填寫。' : e.message === 'recipe' ? '有欄位沒填好，或同一支油選了兩次，請再檢查一下。' : errText(e.message);
+    show('recipe-err');
+  } finally { $('recipe-btn').disabled = false; }
 }
 
 // ---------- 講義 ----------
@@ -441,6 +515,10 @@ $('pin-form').addEventListener('submit', e => { e.preventDefault(); submitPin();
 $('logout').addEventListener('click', logout);
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; state.idx = +b.dataset.i; renderTabs(); renderSession(); });
 $('days').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (!b) return; state.day = b.dataset.day; if (state.day === '請假') state.mode = ''; renderChoices(); });
+$('recipe-rows').addEventListener('change', e => { const t = e.target; if (!t.dataset.k) return; state.draft[+t.dataset.i][t.dataset.k] = t.value; if (t.dataset.k === 'oil') renderRecipe(); else renderRecipeCost(); });
+$('recipe-rows').addEventListener('input', e => { const t = e.target; if (t.dataset.k !== 'drops') return; state.draft[+t.dataset.i].drops = t.value; renderRecipeCost(); });
+$('recipe-rows').addEventListener('click', e => { const b = e.target.closest('[data-src]'); if (!b) return; state.draft[+b.dataset.i].src = b.dataset.src; renderRecipe(); });
+$('recipe-btn').addEventListener('click', saveRecipe);
 $('oils').addEventListener('click', e => { const b = e.target.closest('[data-oil]'); if (!b || b.disabled) return; state.oil = b.dataset.oil; renderChoices(); });
 $('modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b || b.disabled) return; state.mode = b.dataset.mode; renderChoices(); });
 $('submit').addEventListener('click', submit);

@@ -21,6 +21,33 @@ const SESSIONS = [
     note: '週三、週六兩場，能來的話盡量來，也歡迎兩場都參加；到場的同學都會分享自己的精油側寫體驗。成果發表會有同學的個人分享，為了保護大家的隱私，只有實體，不開 Google Meet，也不錄影、沒有回放。無法到場的同學請選「請假」。' },
 ];
 
+// 第4堂「我的精油側寫配方」（2026-12-06 Molly 決定；油名要跟後台 RECIPE_OILS 一致）
+const RECIPE = {
+  session: '第4堂',
+  opens: '2026-12-09T08:00:00+08:00',
+  slots: ['根源', '過程', '目的地'],
+  oils: ['乳香', '大西洋雪松', '大馬士革玫瑰', '安息香', '完全依蘭', '小茴香', '小豆蔻', '山雞椒', '岩蘭草', '廣藿香', '德國洋甘菊', '快樂鼠尾草', '摩洛哥茉莉', '月桂', '杜松果', '橙花', '檸檬', '檸檬香茅', '歐洲赤松', '沒藥', '波旁天竺葵', '澳洲尤加利', '牛膝草', '玫瑰草', '甜橙', '甜茴香', '百里酚百里香', '真正薰衣草', '穗甘松', '絲柏', '維吉尼亞雪松', '義大利永久花', '肉豆蔻', '胡椒薄荷', '芫荽籽', '苦橙葉', '茶樹', '葡萄柚', '薑', '藏茴香', '西伯利亞冷杉', '西洋蓍草', '桉油醇迷迭香', '錫蘭肉桂', '香蜂草', '香檸檬', '甜馬鬱蘭', '黑雲杉'],
+  plantPrice: { '自備': 0, '普羅芳頂級複方基底油': 832, '普羅芳甜杏仁油': 767 },
+  teacherPlant: '老師提供植物油',
+};
+// 材料費：只算「老師的」精油（滴數 × 每滴價格）＋植物油；還沒定價的列為待定
+function recipeCost(rec, plant, prices) {
+  prices = prices || {};
+  const lines = [];
+  ((rec && rec.slots) || []).forEach((x, i) => {
+    if (!x || !x.oil || x.src !== '老師') return;
+    const p = prices[x.oil];
+    lines.push({ label: `${RECIPE.slots[i]}｜${x.oil} ${x.drops} 滴`, note: p == null ? '' : `每滴 ${p} 元`, amount: p == null ? null : p * x.drops });
+  });
+  if (plant && plant !== '自備') {
+    const amt = plant === '老師提供' ? prices[RECIPE.teacherPlant] : RECIPE.plantPrice[plant];
+    lines.push({ label: `植物油｜${plant}`, note: plant === '老師提供' ? '容器＋耗材' : '65 折', amount: amt == null ? null : Number(amt) });
+  }
+  const pending = lines.some(l => l.amount === null);
+  return { lines, pending, total: pending ? null : Math.round(lines.reduce((t, l) => t + l.amount, 0)) };
+}
+function money(n) { return n == null ? '待老師定價' : (Math.round(n * 10) / 10).toLocaleString('zh-TW') + ' 元'; }
+
 function md(iso) { const [, m, d] = iso.split('-'); return `${+m}/${+d}`; }
 function todayISO() {
   const t = new Date(Date.now() + 8 * 3600 * 1000); // 台灣時間
@@ -82,10 +109,11 @@ function mockApi(r) {
   const handouts = n => [{ id: 'h1-' + n, session: '第1堂', title: '構面與單方精油', size: 1 }, { id: '', session: '第2堂', title: '精油側寫講義（二）', locked: true, opens: '11/24（二）早上 8 點' }];
   const latest = () => {
     const m = {};
-    rows.forEach(x => { (m[x.name] = m[x.name] || {})[x.session] = { day: x.day, mode: x.mode, note: x.note, time: x.time }; });
+    rows.forEach(x => { (m[x.name] = m[x.name] || {})[x.session] = { day: x.day, mode: x.mode, note: x.note, oil: x.oil || '', time: x.time }; });
     return m;
   };
-  if (r.action === 'stats') return r.key === 'test' ? { ok: true, students: STUDENTS, latest: latest() } : { ok: false, error: 'key' };
+  if (r.action === 'stats') return r.key === 'test' ? { ok: true, students: STUDENTS, latest: latest(), recipes: get('mock_recipe', '{}'), prices: get('mock_prices', '{}') } : { ok: false, error: 'key' };
+  if (r.action === 'prices') { if (r.key !== 'test') return { ok: false, error: 'key' }; const pr = get('mock_prices', '{}'); Object.keys(r.prices || {}).forEach(k => { const v = r.prices[k]; if (v === '' || v == null) delete pr[k]; else pr[k] = Number(v); }); localStorage.setItem('mock_prices', JSON.stringify(pr)); return { ok: true, prices: pr }; }
   if (r.action === 'roster') return { ok: true, students: STUDENTS.map(n => ({ name: n, claimed: !!pins[n] })) };
   if (!STUDENTS.includes(r.name)) return { ok: false, error: 'name' };
   if (!/^\d{4}$/.test(r.pin || '')) return { ok: false, error: 'pinformat' };
@@ -95,7 +123,8 @@ function mockApi(r) {
   }
   if (!pins[r.name]) return { ok: false, error: 'unclaimed' };
   if (pins[r.name] !== r.pin) return { ok: false, error: 'pin' };
-  if (r.action === 'login' || r.action === 'mine') return { ok: true, latest: latest()[r.name] || {}, handouts: handouts(r.name), agreed: !!get('mock_agree', '{}')[r.name] };
+  if (r.action === 'login' || r.action === 'mine') return { ok: true, latest: latest()[r.name] || {}, handouts: handouts(r.name), agreed: !!get('mock_agree', '{}')[r.name], recipe: get('mock_recipe', '{}')[r.name] || null, prices: get('mock_prices', '{}') };
+  if (r.action === 'recipe') { const m = get('mock_recipe', '{}'); m[r.name] = { slots: r.slots, time: '剛剛' }; localStorage.setItem('mock_recipe', JSON.stringify(m)); return { ok: true, recipe: m[r.name], prices: get('mock_prices', '{}') }; }
   if (r.action === 'agree') { if (!/^data:image\/png;base64,/.test(r.sig || '')) return { ok: false, error: 'sig' }; const a = get('mock_agree', '{}'); a[r.name] = r.sign; localStorage.setItem('mock_agree', JSON.stringify(a)); return { ok: true, agreed: true }; }
   if (r.action === 'submit') {
     const d = new Date();

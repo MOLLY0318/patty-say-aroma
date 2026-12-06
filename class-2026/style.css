@@ -115,3 +115,20 @@ td.empty { color: #B9B2A5; }
 #oils .choice { flex: 1 1 140px; }
 .oil-img { display: block; width: 100%; max-width: 160px; aspect-ratio: 1; object-fit: contain; margin: 0 auto 8px; background: #fff; border-radius: 8px; }
 .oil-ing { margin-top: 4px; font-size: 12px; }
+
+/* 第4堂配方 */
+.recipe-row { border-top: 1px solid var(--line, #E3DED5); padding-top: 10px; margin-top: 10px; }
+.recipe-row h3 { margin: 0 0 8px; }
+.recipe-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.recipe-line select { flex: 1 1 180px; min-width: 0; font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--line, #CFC8BB); background: #fff; color: inherit; }
+.recipe-line .drops { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.recipe-line .drops input { width: 80px; font: inherit; font-size: 16px; padding: 10px; border-radius: 10px; border: 1px solid var(--line, #CFC8BB); }
+.recipe-plant { margin-top: 12px; }
+table.cost { width: 100%; border-collapse: collapse; margin: 6px 0; }
+table.cost td { padding: 8px 4px; border-bottom: 1px solid var(--line, #E3DED5); vertical-align: top; }
+table.cost td small { display: block; font-size: 13px; color: var(--ink-soft); }
+table.cost .amt { text-align: right; white-space: nowrap; }
+table.cost tfoot td { font-weight: 700; border-bottom: 0; }
+.price-row { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line, #E3DED5); }
+.price-row span { flex: 1; }
+.price-row input { width: 90px; font: inherit; font-size: 16px; padding: 8px; border-radius: 8px; border: 1px solid var(--line, #CFC8BB); }

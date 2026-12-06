@@ -8,7 +8,7 @@
 <title>出席統計｜海賊嫚說芳療</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=16">
+<link rel="stylesheet" href="style.css?v=17">
 </head>
 <body>
 <header class="top">
@@ -60,14 +60,29 @@
     <div class="table-wrap"><table class="overview" id="overview"></table></div>
   </section>
 
+  <section class="card hidden" id="price-card">
+    <h2>第4堂精油價格（每滴）</h2>
+    <p class="muted">只列出有學員選「用老師的」的精油，沒抽到或都用自己的就不用填。填好按儲存，學員頁的材料費會自動算出來；還沒填的會顯示「待老師定價」。</p>
+    <div id="price-rows"></div>
+    <button class="btn" type="button" id="price-btn">儲存價格</button>
+    <div class="ok hidden" id="price-ok"></div>
+    <div class="alert hidden" id="price-err"></div>
+  </section>
+
+  <section class="card hidden" id="recipe-card">
+    <h2>第4堂全班配方</h2>
+    <p class="muted">依根源 → 過程 → 目的地；（老）＝用老師的油，（自）＝用自己的。材料費＝老師的精油＋植物油。</p>
+    <div class="table-wrap"><table class="overview" id="recipes"></table></div>
+  </section>
+
   <div class="alert hidden" id="err"></div>
 </main>
 
-<script src="common.js?v=17"></script>
+<script src="common.js?v=18"></script>
 <script>
 const $ = id => document.getElementById(id);
 const key = new URLSearchParams(location.search).get('k') || '';
-const state = { idx: currentIndex(), students: [], latest: {}, agreed: [] };
+const state = { idx: currentIndex(), students: [], latest: {}, agreed: [], recipes: {}, prices: {} };
 function show(id, on = true) { $(id).classList.toggle('hidden', !on); }
 
 async function load() {
@@ -75,9 +90,9 @@ async function load() {
   try {
     const r = await api({ action: 'stats', key });
     if (!r.ok) { if (r.error === 'key') { show('nokey'); show('board', false); return; } throw new Error(r.error); }
-    state.students = r.students; state.latest = r.latest || {}; state.agreed = r.agreed || [];
+    state.students = r.students; state.latest = r.latest || {}; state.agreed = r.agreed || []; state.recipes = r.recipes || {}; state.prices = r.prices || {};
     ['board', 'overview-card'].forEach(id => show(id));
-    render();
+    render(); renderRecipes();
   } catch (e) {
     $('err').textContent = '讀取失敗，請稍後按「重新整理」。'; show('err');
   } finally { $('refresh').disabled = false; }
@@ -136,6 +151,47 @@ function render() {
     }).join('')}<td class="${state.agreed.includes(n) ? '' : 'empty'}">${state.agreed.includes(n) ? '✓' : '－'}</td></tr>`).join('');
 }
 
+function plantOf(n) { const m = (state.latest[n] || {})[RECIPE.session]; return m && m.day !== '請假' ? (m.oil || '') : ''; }
+function renderRecipes() {
+  const names = state.students.filter(n => state.recipes[n]);
+  const use = {};
+  names.forEach(n => state.recipes[n].slots.forEach(x => {
+    if (x.src !== '老師') return;
+    (use[x.oil] = use[x.oil] || { drops: 0, who: [] }).drops += x.drops; use[x.oil].who.push(n);
+  }));
+  const oils = Object.keys(use).sort(new Intl.Collator('zh-TW-u-co-stroke').compare);
+  const needPlant = state.students.some(n => plantOf(n) === '老師提供');
+  const row = (k, label, sub) => `<div class="price-row"><span>${esc(label)}<small class="muted" style="display:block">${esc(sub)}</small></span>` +
+    `<input type="number" inputmode="decimal" min="0" step="0.1" data-price="${esc(k)}" value="${state.prices[k] ?? ''}" aria-label="${esc(label)}價格"> 元</div>`;
+  $('price-rows').innerHTML = (oils.map(o => row(o, o, `共 ${use[o].drops} 滴｜${use[o].who.join('、')}`)).join('') +
+    (needPlant ? row(RECIPE.teacherPlant, '老師提供植物油（容器＋耗材，每人）', '選老師提供的：' + state.students.filter(n => plantOf(n) === '老師提供').join('、')) : '')) ||
+    '<p class="muted">目前還沒有學員選用老師的精油或植物油。</p>';
+  show('price-btn', oils.length > 0 || needPlant);
+  show('price-card', recipeShown()); show('recipe-card', recipeShown());
+  const cell = x => x && x.oil ? `${esc(x.oil)} ${x.drops} 滴（${x.src === '老師' ? '老' : '自'}）` : '－';
+  $('recipes').innerHTML = `<tr><th>學員</th>${RECIPE.slots.map(s => `<th>${s}</th>`).join('')}<th>植物油</th><th>材料費</th></tr>` +
+    state.students.map(n => {
+      const r = state.recipes[n];
+      const c = r ? recipeCost(r, plantOf(n), state.prices) : null;
+      return `<tr><td>${esc(n)}</td>${RECIPE.slots.map((_, i) => `<td class="${r ? '' : 'empty'}">${r ? cell(r.slots[i]) : '－'}</td>`).join('')}` +
+        `<td>${esc(plantOf(n) || '－')}</td><td>${r ? (c.lines.length ? (c.pending ? '待定價' : money(c.total)) : '0 元') : '還沒填'}</td></tr>`;
+    }).join('');
+}
+function recipeShown() { return Date.now() >= new Date(RECIPE.opens).getTime() || Object.keys(state.recipes).length > 0; }
+async function savePrices() {
+  show('price-ok', false); show('price-err', false);
+  const prices = {};
+  document.querySelectorAll('[data-price]').forEach(i => { prices[i.dataset.price] = i.value.trim(); });
+  $('price-btn').disabled = true;
+  try {
+    const r = await api({ action: 'prices', key, prices });
+    if (!r.ok) throw new Error(r.error);
+    state.prices = r.prices || {}; renderRecipes();
+    $('price-ok').textContent = '價格已儲存，學員頁的材料費會自動更新。'; show('price-ok');
+  } catch (e) { $('price-err').textContent = '儲存失敗，請再按一次。'; show('price-err'); }
+  finally { $('price-btn').disabled = false; }
+}
+$('price-btn').addEventListener('click', savePrices);
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; state.idx = +b.dataset.i; render(); });
 $('refresh').addEventListener('click', load);
 if (!key) show('nokey'); else load();
