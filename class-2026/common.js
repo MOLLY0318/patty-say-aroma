@@ -7,10 +7,18 @@ const SESSIONS = [
   { key: '第2堂', wed: '2026-11-25', sat: '2026-11-28', modes: ['實體', '線上'] },
   { key: '第3堂', wed: '2026-12-02', sat: '2026-12-05', modes: ['實體', '線上'] },
   { key: '第4堂', wed: '2026-12-09', sat: '2026-12-12', modes: ['實體', '線上'], suggest: '實體',
-    note: '這堂會在現場抽精油，建議到教室上課；真的不方便到場，也可以選線上。' },
+    note: '這堂會在現場抽精油，建議到教室上課；真的不方便到場，也可以選線上。',
+    // 植物油 100ml 選擇（2026-12-06 Molly 決定；普羅芳要叫貨，12/8 晚上 8 點後不能再選）
+    oils: [
+      { v: '自備', t: '自備', sub: '自己帶 100ml 植物油' },
+      { v: '普羅芳頂級複方基底油', t: '普羅芳 頂級複方基底油', sub: '100ml 附壓頭・65 折 832 元', order: true, img: 'img/oil-massage-100ml.jpg' },
+      { v: '普羅芳甜杏仁油', t: '普羅芳 有機甜杏仁油', sub: '100ml 附壓頭・65 折 767 元', order: true, img: 'img/oil-sweet-almond-100ml.jpg' },
+      { v: '老師提供', t: '老師提供', sub: 'NewMood 甜杏仁油分裝・容器與耗材費另計' },
+    ],
+    oilOrderBy: '2026-12-08T20:00:00+08:00' },
   { key: '成果發表會', wed: '2027-01-06', sat: '2027-01-09', modes: ['實體'],
-    noReplay: true,
-    note: '成果發表會有同學的個人分享，為了保護大家的隱私，只有實體，不開 Google Meet，也不錄影、沒有回放。真的無法到場的同學，請選「請假」並私訊小馨子，我們再跟你說分享方式。' },
+    noReplay: true, both: true,
+    note: '週三、週六兩場請至少選一場參加，也歡迎兩場都來；不管參加哪一場，都要分享自己的精油側寫體驗。成果發表會有同學的個人分享，為了保護大家的隱私，只有實體，不開 Google Meet，也不錄影、沒有回放。真的無法到場的同學，請選「請假」並私訊小馨子，我們再跟你說分享方式。' },
 ];
 
 function md(iso) { const [, m, d] = iso.split('-'); return `${+m}/${+d}`; }
@@ -24,9 +32,9 @@ function currentIndex() {
   const i = SESSIONS.findIndex(s => s.sat >= t);
   return i < 0 ? SESSIONS.length - 1 : i;
 }
-// 截止：上課前一天晚上 8 點（台灣時間）；請假跟週六同一個截止時間
+// 截止：上課前一天晚上 8 點（台灣時間）；兩場都參加照週三截止；請假跟週六同一個截止時間
 function deadlineOf(s, day) {
-  const iso = day === '週三' ? s.wed : s.sat;
+  const iso = (day === '週三' || day === '兩場') ? s.wed : s.sat;
   return new Date(iso + 'T20:00:00+08:00').getTime() - 24 * 3600 * 1000;
 }
 function deadlineText(s, day) {

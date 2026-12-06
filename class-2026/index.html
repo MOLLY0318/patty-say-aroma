@@ -7,7 +7,7 @@
 <title>學員專區｜海賊嫚說芳療</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <header class="top">
@@ -67,6 +67,12 @@
       <h3>② 用什麼方式上課？</h3>
       <div class="choices" id="modes"></div>
       <p class="hint" id="mode-note"></p>
+    </div>
+
+    <div id="oil-wrap" class="hidden">
+      <h3>③ 植物油 100ml 要用哪一種？</h3>
+      <div class="choices" id="oils"></div>
+      <p class="hint">選普羅芳的，請在 12/8（二）晚上 8 點前選好，小馨子統一叫貨，上課時拿給你。精油在現場抽完再決定用自己的或老師的。</p>
     </div>
 
     <h3>想跟老師說的話（可不填）</h3>
@@ -132,7 +138,7 @@
   </section>
 </main>
 
-<script src="common.js?v=12"></script>
+<script src="common.js?v=14"></script>
 <script>
 const $ = id => document.getElementById(id);
 const store = {
@@ -245,7 +251,7 @@ function renderTabs() {
 function renderSession() {
   const s = SESSIONS[state.idx];
   const mine = state.latest[s.key];
-  state.day = mine ? mine.day : ''; state.mode = mine ? mine.mode : '';
+  state.day = mine ? mine.day : ''; state.mode = mine ? mine.mode : ''; state.oil = mine ? (mine.oil || '') : '';
   $('note').value = mine ? (mine.note || '') : '';
   $('session-head').innerHTML = `<p><span class="badge">${s.key}</span>　週三 ${md(s.wed)}／週六 ${md(s.sat)}</p>` +
     (mine ? `<div class="ok">你目前登記：${esc(summary(mine, s))}（${esc(mine.time)} 填寫）。要改的話重新選擇後送出。</div>` : '');
@@ -255,7 +261,9 @@ function renderSession() {
 
 function summary(m, s) {
   if (m.day === '請假') return s.noReplay ? '請假（這堂沒有回放）' : '請假，看回放';
-  return `${m.day} ${md(m.day === '週三' ? s.wed : s.sat)}・${m.mode}`;
+  const oil = m.oil ? `・植物油：${m.oil}` : '';
+  if (m.day === '兩場') return `兩場都參加 ${md(s.wed)}、${md(s.sat)}・${m.mode}${oil}`;
+  return `${m.day} ${md(m.day === '週三' ? s.wed : s.sat)}・${m.mode}${oil}`;
 }
 
 function lockedPrev() {
@@ -268,7 +276,9 @@ function renderChoices() {
   const s = SESSIONS[state.idx];
   const now = Date.now();
   const locked = lockedPrev();
-  const days = [['週三', '週三班', md(s.wed)], ['週六', '週六班', md(s.sat)], ['請假', '請假', s.noReplay ? '這堂沒有回放' : '看回放']];
+  const days = [['週三', '週三班', md(s.wed)], ['週六', '週六班', md(s.sat)]]
+    .concat(s.both ? [['兩場', '兩場都參加', `${md(s.wed)}、${md(s.sat)}`]] : [])
+    .concat([['請假', '請假', s.noReplay ? '這堂沒有回放' : '看回放']]);
   $('days').innerHTML = days.map(([v, t, sub]) => {
     const closed = now > deadlineOf(s, v);
     return `<button type="button" class="choice" data-day="${v}" aria-pressed="${state.day === v}" ${closed || locked ? 'disabled' : ''}>${t}<small>${sub}</small>` +
@@ -285,6 +295,15 @@ function renderChoices() {
     return `<button type="button" class="choice" data-mode="${m}" aria-pressed="${state.mode === m}" ${ok ? '' : 'disabled'}>${m === '實體' ? '實體（到教室）' : '線上（Google Meet）'}${ok ? (s.suggest === m ? '<small>建議這堂到現場</small>' : '') : '<small>本堂不開放</small>'}</button>`;
   }).join('');
   $('mode-note').textContent = s.note || '';
+  const needOil = !!(s.oils && needMode);
+  show('oil-wrap', needOil);
+  if (needOil) {
+    const orderClosed = s.oilOrderBy && now > new Date(s.oilOrderBy).getTime();
+    $('oils').innerHTML = s.oils.map(o => {
+      const off = locked || (o.order && orderClosed && state.oil !== o.v);
+      return `<button type="button" class="choice" data-oil="${esc(o.v)}" aria-pressed="${state.oil === o.v}" ${off ? 'disabled' : ''}>${o.img ? `<img class="oil-img" src="${esc(o.img)}" alt="${esc(o.t)}">` : ''}${esc(o.t)}<small>${esc(o.sub)}</small>${o.order && orderClosed ? '<small>已截止叫貨</small>' : ''}</button>`;
+    }).join('');
+  }
 }
 
 async function submit() {
@@ -292,9 +311,11 @@ async function submit() {
   show('form-err', false); show('form-ok', false);
   if (!state.day) { $('form-err').textContent = '請先選這堂上哪一天。'; show('form-err'); return; }
   if (state.day !== '請假' && !s.modes.includes(state.mode)) { $('form-err').textContent = '請選上課方式。'; show('form-err'); return; }
+  const oil = (s.oils && state.day !== '請假') ? state.oil : '';
+  if (s.oils && state.day !== '請假' && !oil) { $('form-err').textContent = '請選植物油要用哪一種。'; show('form-err'); return; }
   $('submit').disabled = true;
   try {
-    const r = await api({ action: 'submit', name: state.name, pin: state.pin, session: s.key, day: state.day, mode: state.mode, note: $('note').value.trim() });
+    const r = await api({ action: 'submit', name: state.name, pin: state.pin, session: s.key, day: state.day, mode: state.mode, oil, note: $('note').value.trim() });
     if (!r.ok) throw new Error(r.error);
     state.latest = r.latest || state.latest; state.handouts = r.handouts || state.handouts;
     renderSession(); renderHandouts();
@@ -418,6 +439,7 @@ $('pin-form').addEventListener('submit', e => { e.preventDefault(); submitPin();
 $('logout').addEventListener('click', logout);
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; state.idx = +b.dataset.i; renderTabs(); renderSession(); });
 $('days').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (!b) return; state.day = b.dataset.day; if (state.day === '請假') state.mode = ''; renderChoices(); });
+$('oils').addEventListener('click', e => { const b = e.target.closest('[data-oil]'); if (!b || b.disabled) return; state.oil = b.dataset.oil; renderChoices(); });
 $('modes').addEventListener('click', e => { const b = e.target.closest('[data-mode]'); if (!b || b.disabled) return; state.mode = b.dataset.mode; renderChoices(); });
 $('submit').addEventListener('click', submit);
 $('agree-btn').addEventListener('click', agree);

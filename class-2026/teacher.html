@@ -8,7 +8,7 @@
 <title>出席統計｜海賊嫚說芳療</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=14">
 </head>
 <body>
 <header class="top">
@@ -44,6 +44,11 @@
     <p class="names-line" id="leave"></p>
   </section>
 
+  <section class="card hidden" id="oil-card">
+    <h2>植物油 100ml</h2>
+    <div id="oil-stats"></div>
+  </section>
+
   <section class="card hidden" id="notes-card">
     <h2>學員備註</h2>
     <ul class="notes" id="notes"></ul>
@@ -51,14 +56,14 @@
 
   <section class="card hidden" id="overview-card">
     <h2>全期總覽</h2>
-    <p class="muted">三＝週三、六＝週六；實＝實體、線＝線上；－＝還沒填。保證書：✓＝已簽署。</p>
+    <p class="muted">三＝週三、六＝週六、兩場＝週三週六都來；實＝實體、線＝線上；－＝還沒填。保證書：✓＝已簽署。</p>
     <div class="table-wrap"><table class="overview" id="overview"></table></div>
   </section>
 
   <div class="alert hidden" id="err"></div>
 </main>
 
-<script src="common.js?v=12"></script>
+<script src="common.js?v=14"></script>
 <script>
 const $ = id => document.getElementById(id);
 const key = new URLSearchParams(location.search).get('k') || '';
@@ -89,6 +94,7 @@ function render() {
     const m = (state.latest[n] || {})[s.key];
     if (!m) { missing.push(n); return; }
     if (m.day === '請假') leave.push(n);
+    else if (m.day === '兩場') ['週三', '週六'].forEach(d => groups[d][m.mode] && groups[d][m.mode].push(n + '（兩場）'));
     else if (groups[m.day] && groups[m.day][m.mode]) groups[m.day][m.mode].push(n);
     if (m.note) notes.push(`<li><b>${esc(n)}</b>：${esc(m.note)}</li>`);
   });
@@ -108,8 +114,21 @@ function render() {
   $('leave-title').textContent = s.noReplay ? '請假（這堂沒有回放）' : '請假（看回放）';
   $('leave').textContent = leave.join('、'); show('leave-card', leave.length > 0);
   $('notes').innerHTML = notes.join(''); show('notes-card', notes.length > 0);
+  if (s.oils) {
+    const by = {}; s.oils.forEach(o => by[o.v] = []); const none = [];
+    state.students.forEach(n => {
+      const m = (state.latest[n] || {})[s.key];
+      if (!m || m.day === '請假') return;
+      if (m.oil && by[m.oil]) by[m.oil].push(n); else none.push(n);
+    });
+    $('oil-stats').innerHTML = s.oils.map(o =>
+      `<div class="stat"><span>${esc(o.t)}</span><span class="n ${by[o.v].length ? '' : 'zero'}">${by[o.v].length}</span></div>` +
+      `<p class="names-line">${by[o.v].length ? by[o.v].map(esc).join('、') : '—'}</p>`).join('') +
+      (none.length ? `<p class="muted">已回覆出席但還沒選植物油：${none.map(esc).join('、')}</p>` : '');
+  }
+  show('oil-card', !!s.oils);
 
-  const short = m => m ? (m.day === '請假' ? '請假' : `${m.day.slice(1)}${m.mode.slice(0, 1)}`) : '－';
+  const short = m => m ? (m.day === '請假' ? '請假' : m.day === '兩場' ? `兩場${m.mode.slice(0, 1)}` : `${m.day.slice(1)}${m.mode.slice(0, 1)}`) : '－';
   $('overview').innerHTML = `<tr><th>學員</th>${SESSIONS.map(x => `<th>${x.key.replace('成果發表會', '發表會')}</th>`).join('')}<th>保證書</th></tr>` +
     state.students.map(n => `<tr><td>${esc(n)}</td>${SESSIONS.map(x => {
       const m = (state.latest[n] || {})[x.key];
