@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>共學管理｜海賊嫚說芳療</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=6">
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="top-row"><a href="../index.html" aria-label="海賊嫚說芳療官網首頁"><img src="../logo-year-rings-white-gold-v2.png" alt="海賊嫚說芳療"></a><a class="top-link" href="../index.html">前往官網 →</a></div>
+    <p class="eyebrow">CO-LEARNING</p>
+    <h1>精油側寫共學｜管理頁</h1>
+    <p class="sub">老師與小幫手專用：開場次、貼回放連結、看簽到、改判、累積次數。</p>
+  </div>
+</header>
+<main>
+  <section class="card hidden" id="nokey">
+    <h2>請用專用連結開啟</h2>
+    <p class="muted">這個頁面需要專用連結才能看到，請向小幫手索取。</p>
+  </section>
+
+  <section class="card hidden" id="form-card">
+    <div class="row"><h2 id="form-title">新增一場共學</h2><button class="btn ghost hidden" type="button" id="form-new">改成新增</button></div>
+    <p class="muted">平常由抽到的分享者自己在成員頁填；這裡給小馨子新增、補填或修改。期別和第幾場（例如 4-3）系統自動算。日期和時間決定簽到時段（開始前 1 小時到開始後 4 小時）。回放連結貼老師雲端影片的分享網址，誰能看仍照老師用 email 設定的權限。</p>
+    <div class="sess-form">
+      <label>日期<input type="date" id="f-date"></label>
+      <label>開始時間<input type="time" id="f-start" step="300"></label>
+      <label class="wide">主持人（這場的分享者）<input type="text" id="f-lead" maxlength="40" placeholder="例如：香君"></label>
+      <div class="wide" id="f-cases"></div>
+      <div class="wide"><button class="btn ghost" type="button" id="f-addcase">＋ 新增第二個個案（最多兩個）</button></div>
+      <label class="wide">回放連結<input type="url" id="f-replay" placeholder="https://drive.google.com/…"></label>
+      <label>回放有效到（老師公告的截止日，可不填）<input type="date" id="f-until"></label>
+      <label class="wide">合照連結（可不填）<input type="url" id="f-photo" placeholder="https://…"></label>
+      <label class="wide">備註（成員看得到，可不填）<input type="text" id="f-note" maxlength="200"></label>
+    </div>
+    <button class="btn" type="button" id="f-save">儲存</button>
+    <div class="ok hidden" id="f-ok"></div>
+    <div class="alert hidden" id="f-err"></div>
+  </section>
+
+  <section class="card hidden" id="sess-card">
+    <div class="row"><h2>每一場</h2><button class="btn ghost" type="button" id="refresh">重新整理</button></div>
+    <p class="muted">每場有一組 4 位簽到碼，開場時請主持人或小馨子在會議裡唸出來（或按「放大顯示」分享畫面）；成員選名字、輸入簽到碼就完成簽到。點一場打開名單。成立＝準時（開始後 15 分鐘內，提早到也算）＋結束合照裡有；遲到、合照沒有、沒到，交作業（看過回放）也成立；需要時用「改判」。</p>
+    <div id="sessions"></div>
+  </section>
+
+  <section class="card hidden" id="cert-card">
+    <h2>證照進度（全班）</h2>
+    <p class="muted">同學自己填的標「本人填寫」，看過沒問題按「確認」。個案報告、植物側寫故事只能在這裡填（老師認可通過的數量），按「代填」。</p>
+    <div class="table-wrap" id="cert-table"></div>
+    <div class="hidden" id="cert-edit">
+      <h3 id="cert-who"></h3>
+      <div id="cert-form"></div>
+      <button class="btn" type="button" id="cert-save">儲存（直接標已確認）</button>
+      <button class="btn ghost" type="button" id="cert-cancel">取消</button>
+    </div>
+  </section>
+
+  <section class="card hidden" id="total-card">
+    <h2>成員累積總覽</h2>
+    <p class="muted">從第一次共學算起，3 年內參加 24 次。</p>
+    <div class="table-wrap"><table class="overview" id="totals"></table></div>
+  </section>
+
+  <div class="alert hidden" id="err"></div>
+</main>
+<datalist id="oil-list"></datalist>
+
+<script src="core.js?v=7"></script>
+<script src="common.js?v=17"></script>
+<script src="certui.js?v=1"></script>
+<script>
+const $ = id => document.getElementById(id);
+const key = new URLSearchParams(location.search).get('k') || '';
+const state = { d: null, open: {}, editing: '' };
+function show(id, on = true) { $(id).classList.toggle('hidden', !on); }
+
+async function load() {
+  show('err', false); $('refresh').disabled = true;
+  try {
+    const r = await api({ action: 'stats', key });
+    if (!r.ok) { if (r.error === 'key') { show('nokey'); return; } throw new Error(r.error); }
+    state.d = r;
+    ['form-card', 'sess-card', 'cert-card', 'total-card'].forEach(id => show(id));
+    render();
+  } catch (e) {
+    $('err').textContent = '讀取失敗，請稍後按「重新整理」。'; show('err');
+  } finally { $('refresh').disabled = false; }
+}
+
+function statusAll() {
+  const d = state.d, o = {};
+  d.sessions.forEach(s => { o[s.id] = CL.sessionStatus(s, d.names, d.signins, d.overrides, d.homework); });
+  return o;
+}
+
+function render() {
+  const d = state.d, st = statusAll();
+  const nos = CL.sessionNos(d.sessions); // 期別與場次編號自動算，例如 4-3
+  const list = d.sessions.slice().sort((a, b) => (a.date + a.start < b.date + b.start ? 1 : -1));
+  $('sessions').innerHTML = list.map(s => {
+    const ss = st[s.id], open = !!state.open[s.id];
+    const came = d.names.filter(n => ss.people[n].t !== null).length;
+    const counted = d.names.filter(n => ss.people[n].counts).length;
+    const hwN = d.homework.filter(h => h.sid === s.id).length;
+    return `<div class="sess"><button type="button" class="sess-head" data-toggle="${esc(s.id)}" aria-expanded="${open}">` +
+      `<span><span class="badge">${esc(nos[s.id] || '')}</span> <b>${sessTitleHtml(s)}</b><br>${ymd(s.date)}（${weekday(s.date)}）${esc(s.start)}${s.lead ? `・${esc(s.lead)}主持` : ''}</span>` +
+      `<span class="badge">簽到碼 <b>${esc(s.code || '')}</b>・簽到 ${came}・算次數 ${counted}・作業 ${hwN}</span></button>` +
+      `<div class="sess-body ${open ? '' : 'hidden'}">` +
+      `<p class="muted">第一位簽到 ${ss.first ? hhmm(ss.first) : '－'}，遲到門檻 ${ss.limit ? hhmm(ss.limit) : '－'}。` +
+      `${safeUrl(s.replay) ? ` <a href="${esc(s.replay)}" target="_blank" rel="noopener">回放連結</a>${s.replayUntil ? `（有效到 ${ymd(s.replayUntil)}${replayOpen(s) ? '' : '，已過期'}）` : ''}` : ' 回放還沒貼。'}</p>` +
+      `<div class="sess-links"><button class="btn" type="button" data-big="${esc(s.code || '')}">放大顯示簽到碼 ${esc(s.code || '')}</button>` +
+      `<button class="btn ghost" type="button" data-edit="${esc(s.id)}">修改這場（主持人、回放連結）</button></div>` +
+      `<div class="photo-box"><h3>結束合照名單 ${s.photoDone ? `<span class="badge" style="background:#E3EFE3;color:#24502A">已確認 ${s.photoNames.length} 人</span>` : '<span class="badge">還沒確認</span>'}</h3>` +
+      `<p class="muted">對著結束時的團體合照，勾出照片裡有誰，按「確認合照名單」。確認前大家都顯示「待合照確認」；合照裡沒有的人要交作業才算。</p>` +
+      `<div class="choices">${d.names.map(n => { const on = s.photoDone ? s.photoNames.includes(n) : ss.people[n].t !== null; return `<label class="choice photo-pick"><input type="checkbox" data-photo="${esc(s.id)}" value="${esc(n)}" ${on ? 'checked' : ''}> ${esc(n)}</label>`; }).join('')}</div>` +
+      `<button class="btn" type="button" data-photosave="${esc(s.id)}">確認合照名單</button></div>` +
+      (() => { const hws = d.homework.filter(h => h.sid === s.id); return `<h3>作業（${hws.length} 份）</h3>` + (hws.length ? `<ul class="dl">${hws.map(h => `<li><span>${esc(h.name)}<br><small class="muted">${esc(h.file)}</small></span><button type="button" class="btn" data-hw="${esc(h.id)}">打開</button></li>`).join('')}</ul>` : '<p class="muted">還沒有人交作業。</p>'); })() +
+      `<div class="table-wrap"><table class="overview"><tr><th>成員</th><th>簽到</th><th>狀態</th><th>作業</th><th>改判</th></tr>` +
+      d.names.map(n => {
+        const p = ss.people[n];
+        return `<tr><td>${esc(n)}</td><td>${p.t !== null ? hhmm(p.t) : '－'}</td><td class="${p.counts ? '' : 'empty'}">${esc(p.label)}${p.reason ? `<small style="display:block">${esc(p.reason)}</small>` : ''}</td>` +
+          `<td>${p.homework ? '✓' : '－'}</td>` +
+          `<td><div class="ov-row"><select data-ov="${esc(s.id)}" data-name="${esc(n)}" aria-label="${esc(n)}改判"><option value="">不改判</option>${CL.RESULTS.map(x => `<option ${p.override === x ? 'selected' : ''}>${x}</option>`).join('')}</select>` +
+          `<input type="text" placeholder="原因" maxlength="100" data-reason="${esc(s.id)}|${esc(n)}" value="${esc(p.reason)}" style="width:110px"></div></td></tr>`;
+      }).join('') + `</table></div></div></div>`;
+  }).join('') || '<p class="muted">還沒有場次，先在上面新增一場。</p>';
+
+  const counts = Object.fromEntries(d.members.map(m => [m.name, CL.memberSummary(m.name, d.sessions, st)]));
+  $('cert-table').innerHTML = certTable(d.names, d.certs || {}, counts, { teacher: true });
+  $('totals').innerHTML = `<tr><th>成員</th><th>期別</th><th>起算</th><th>期限</th><th>次數</th></tr>` +
+    d.members.map(m => {
+      const sm = CL.memberSummary(m.name, d.sessions, st);
+      return `<tr><td>${esc(m.name)}${m.left ? ' <small class="muted">已離開</small>' : ''}</td><td>${sm.start ? '第 ' + CL.termOf(sm.start) + ' 期起' : '－'}</td><td>${sm.start ? ymd(sm.start) : '－'}</td><td>${sm.deadline ? ymd(sm.deadline) : '－'}</td>` +
+        `<td class="${sm.count >= sm.need ? '' : ''}"><b>${sm.count}</b> / ${sm.need}</td></tr>`;
+    }).join('');
+}
+
+function fillForm(s) {
+  state.editing = s ? s.id : '';
+  $('f-date').value = s ? s.date : ''; $('f-start').value = s ? s.start : '';
+  $('f-lead').value = s ? s.lead : '';
+  $('f-until').value = s ? (s.replayUntil || '') : '';
+  renderCases(s && s.cases && s.cases.length ? s.cases : [{ by: '', oils: ['', '', ''] }]);
+  $('f-replay').value = s ? s.replay : ''; $('f-photo').value = s ? s.photo : ''; $('f-note').value = s ? s.note : '';
+  $('form-title').textContent = s ? `修改 ${ymd(s.date)} 這一場` : '新增一場共學';
+  show('form-new', !!s); show('f-ok', false); show('f-err', false);
+  $('f-date').disabled = $('f-start').disabled = !!s; // 日期時間決定場次代號，改了會變另一場
+}
+
+async function saveSession() {
+  show('f-ok', false); show('f-err', false);
+  const x = { id: state.editing, date: $('f-date').value, start: $('f-start').value, lead: $('f-lead').value.trim(), replayUntil: $('f-until').value,
+    cases: readCases(), replay: $('f-replay').value.trim(), photo: $('f-photo').value.trim(), note: $('f-note').value.trim() };
+  if (!x.date || !x.start) { $('f-err').textContent = '請填日期和開始時間。'; show('f-err'); return; }
+  if ((x.replay && !safeUrl(x.replay)) || (x.photo && !safeUrl(x.photo))) { $('f-err').textContent = '連結要以 https:// 開頭。'; show('f-err'); return; }
+  $('f-save').disabled = true;
+  try {
+    const r = await api({ action: 'saveSession', key, session: x });
+    if (!r.ok) throw new Error(r.error);
+    $('f-ok').textContent = '已儲存。'; show('f-ok');
+    state.open[r.id] = true; await load(); fillForm(null); show('f-ok');
+  } catch (e) { $('f-err').textContent = '儲存失敗，請再按一次。'; show('f-err'); }
+  finally { $('f-save').disabled = false; }
+}
+
+async function saveOverride(sel) {
+  const sid = sel.dataset.ov, name = sel.dataset.name;
+  const reason = document.querySelector(`[data-reason="${CSS.escape(sid + '|' + name)}"]`).value.trim();
+  sel.disabled = true;
+  try {
+    const r = await api({ action: 'override', key, sid, name, result: sel.value, reason });
+    if (!r.ok) throw new Error(r.error);
+    await load();
+  } catch (e) { $('err').textContent = '改判沒有存成功，請再試一次。'; show('err'); sel.disabled = false; }
+}
+
+$('sessions').addEventListener('click', e => {
+  const t = e.target.closest('[data-toggle]'); if (t) { state.open[t.dataset.toggle] = !state.open[t.dataset.toggle]; render(); return; }
+  const hw = e.target.closest('[data-hw]'); if (hw) { openHwT(hw); return; }
+  const ps = e.target.closest('[data-photosave]'); if (ps) { savePhoto(ps); return; }
+  const big = e.target.closest('[data-big]'); if (big) { showBig(big.dataset.big); return; }
+  const ed = e.target.closest('[data-edit]'); if (ed) { fillForm(state.d.sessions.find(s => s.id === ed.dataset.edit)); $('form-card').scrollIntoView({ behavior: 'smooth' }); }
+});
+$('sessions').addEventListener('change', e => {
+  if (e.target.dataset.ov !== undefined) { saveOverride(e.target); return; }
+  if (e.target.dataset.reason) { // 改了原因：有改判才一起存
+    const [sid, name] = e.target.dataset.reason.split('|');
+    const sel = document.querySelector(`[data-ov="${CSS.escape(sid)}"][data-name="${CSS.escape(name)}"]`);
+    if (sel && sel.value) saveOverride(sel);
+  }
+});
+async function savePhoto(btn) {
+  const sid = btn.dataset.photosave;
+  const names = [...document.querySelectorAll(`[data-photo="${CSS.escape(sid)}"]`)].filter(x => x.checked).map(x => x.value);
+  btn.disabled = true;
+  try {
+    const r = await api({ action: 'photo', key, sid, names });
+    if (!r.ok) throw new Error(r.error);
+    await load();
+  } catch (e) { $('err').textContent = '合照名單沒有存成功，請再試一次。'; show('err'); btn.disabled = false; }
+}
+function caseLines(s) {
+  const cs = s.cases || [];
+  return cs.map((c, i) => `${cs.length > 1 ? `個案 ${i + 1}` : '個案'}${c.by ? `（${c.by}）` : ''}：根源 ${c.oils[0] || '－'}｜過程 ${c.oils[1] || '－'}｜現況 ${c.oils[2] || '－'}`);
+}
+function renderCases(list) {
+  list = list.slice(0, 2); // 最多兩個個案
+  setTimeout(() => show('f-addcase', list.length < 2), 0);
+  $('f-cases').innerHTML = list.map((c, i) => `<fieldset class="case-box"><legend>個案 ${i + 1}</legend><div class="sess-form">` +
+    ['根源', '過程', '現況'].map((t, k) => `<label>${t}油<input type="text" data-coil="${k}" list="oil-list" maxlength="20" value="${esc((c.oils || [])[k] || '')}"></label>`).join('') +
+    `</div></fieldset>`).join('');
+}
+function readCases() {
+  return [...document.querySelectorAll('#f-cases .case-box')].map(b => ({
+    by: '', oils: [0, 1, 2].map(k => b.querySelector(`[data-coil="${k}"]`).value.trim()),
+  })).filter(c => c.by || c.oils.some(Boolean));
+}
+async function openHwT(btn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = '準備中…';
+  try {
+    const r = await api({ action: 'hwGetT', key, id: btn.dataset.hw });
+    if (!r.ok) throw new Error(r.error);
+    const bytes = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: r.mime || 'application/octet-stream' }));
+    const a = document.createElement('a'); a.href = url; a.download = r.filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (e) { $('err').textContent = '作業打不開，請再試一次。'; show('err'); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+function showBig(code) {
+  const d = document.createElement('div'); d.className = 'code-big';
+  d.innerHTML = `<span>今天的簽到碼</span><b>${esc(code)}</b><span>點一下關閉</span>`;
+  d.addEventListener('click', () => d.remove()); document.body.appendChild(d);
+}
+$('cert-table').addEventListener('click', async e => {
+  const ed = e.target.closest('[data-certedit]');
+  if (ed) { state.certWho = ed.dataset.certedit; $('cert-who').textContent = `代填：${state.certWho}`; $('cert-form').innerHTML = certForm(((state.d.certs || {})[state.certWho] || {}).data, { teacher: true }); show('cert-edit'); $('cert-edit').scrollIntoView({ behavior: 'smooth' }); return; }
+  const ok = e.target.closest('[data-certok]');
+  if (ok) { ok.disabled = true; const r = await api({ action: 'certConfirm', key, name: ok.dataset.certok }); if (r.ok) await load(); else ok.disabled = false; }
+});
+$('cert-save').addEventListener('click', async () => {
+  $('cert-save').disabled = true;
+  try { const r = await api({ action: 'certSaveT', key, name: state.certWho, data: readCertForm($('cert-form')) }); if (!r.ok) throw new Error(r.error); show('cert-edit', false); await load(); }
+  catch (e) { $('err').textContent = '證照進度沒有存成功，請再試一次。'; show('err'); }
+  finally { $('cert-save').disabled = false; }
+});
+$('cert-cancel').addEventListener('click', () => show('cert-edit', false));
+$('f-save').addEventListener('click', saveSession);
+$('f-addcase').addEventListener('click', () => { const cur = readCases(); const list = cur.length ? cur : [{ by: '', oils: ['', '', ''] }]; if (list.length < 2) list.push({ by: '', oils: ['', '', ''] }); renderCases(list); });
+$('form-new').addEventListener('click', () => fillForm(null));
+$('refresh').addEventListener('click', load);
+$('oil-list').innerHTML = OIL_NAMES.map(o => `<option value="${esc(o)}">`).join('');
+renderCases([{ by: '', oils: ['', '', ''] }]);
+if (!key) show('nokey'); else load();
+</script>
+</body>
+</html>

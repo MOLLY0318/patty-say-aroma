@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>共學成員專區｜海賊嫚說芳療</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=6">
+</head>
+<body>
+<header class="top">
+  <div class="top-inner">
+    <div class="top-row"><a href="../index.html" aria-label="海賊嫚說芳療官網首頁"><img src="../logo-year-rings-white-gold-v2.png" alt="海賊嫚說芳療"></a><a class="top-link" href="../index.html">前往官網 →</a></div>
+    <p class="eyebrow">CO-LEARNING</p>
+    <h1>精油側寫共學｜成員專區</h1>
+    <p class="sub">簽到、累積次數、回放和作業，都在這裡。</p>
+  </div>
+</header>
+<main>
+  <section class="card" id="sign-card">
+    <h2>今天的共學簽到</h2>
+    <div id="sign-box"><p class="muted">載入中…</p></div>
+  </section>
+
+  <p class="muted hidden" id="loading">載入中…</p>
+
+  <section class="card hidden" id="step-name">
+    <h2>看回放、交作業、看累積</h2>
+    <p class="muted">點自己的名字，輸入你的 4 碼密碼；第一次使用會請你先設定一組。簽到不用密碼，用上面的「今天的共學簽到」就好。</p>
+    <select id="names" class="name-select" aria-label="選自己的名字"></select>
+    <div class="alert hidden" id="name-err"></div>
+  </section>
+
+  <section class="card hidden" id="step-pin">
+    <div class="row">
+      <h2 id="pin-title">輸入密碼</h2>
+      <button class="btn ghost" type="button" id="pin-back">換名字</button>
+    </div>
+    <p class="muted" id="pin-desc"></p>
+    <form id="pin-form">
+      <input type="password" id="pin1" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="off" aria-label="4 碼密碼" placeholder="4 碼數字">
+      <input type="password" id="pin2" inputmode="numeric" pattern="\d{4}" maxlength="4" autocomplete="off" aria-label="再輸入一次" placeholder="再輸入一次" style="margin-top:10px">
+      <button class="btn" type="submit" id="pin-btn">進入</button>
+    </form>
+    <p class="hint" id="pin-help"></p>
+    <div class="alert hidden" id="pin-err"></div>
+  </section>
+
+  <section class="card hidden" id="step-today">
+    <div class="row">
+      <h2 id="hello">你好</h2>
+      <button class="btn ghost" type="button" id="logout">不是我，換人</button>
+    </div>
+    <p class="muted">簽到請用最上面的「今天的共學簽到」。</p>
+  </section>
+
+  <section class="card hidden" id="step-count">
+    <h2>我的累積</h2>
+    <div id="count"></div>
+    <p class="hint">規則：從第一次共學算起，3 年內參加 24 次。每一場成立的條件：準時簽到（開始後 15 分鐘內，提早到也算），而且結束拍團體合照時人還在線上。遲到、合照沒有、或那場沒到，只要交作業（看過回放）也成立。有特殊狀況由老師改判。</p>
+  </section>
+
+  <section class="card hidden" id="step-cert">
+    <h2>我的證照進度</h2>
+    <p class="muted">精油側寫師證照考試要完成 9 項，這裡只有你自己看得到（老師和管理員看得到全班）。共學次數由系統自動算；個案報告、植物側寫故事由老師判定通過幾個。其他項目可以自己填，填完標「本人填寫」，小馨子或老師確認後變「已確認」。有你知道、表上還沒寫的，也歡迎自己補上。</p>
+    <div class="table-wrap" id="cert-table"></div>
+    <button class="btn" type="button" id="cert-open">填寫／修改我的進度</button>
+    <div class="hidden" id="cert-edit">
+      <div id="cert-form"></div>
+      <button class="btn" type="button" id="cert-save">儲存我的進度</button>
+      <div class="alert hidden" id="cert-err"></div>
+    </div>
+  </section>
+
+  <section class="card hidden" id="step-list">
+    <h2>每一場共學</h2>
+    <p class="muted">回放影片放在老師的雲端，由老師用 email 開放給大家；打不開請直接跟老師說。作業上傳後，共學成員都看得到，請先拿掉個案的真實姓名和可辨識的細節。</p>
+    <div id="sessions"></div>
+    <div class="alert hidden" id="list-err"></div>
+  </section>
+</main>
+
+<script src="core.js?v=7"></script>
+<script src="common.js?v=17"></script>
+<script src="certui.js?v=1"></script>
+<script>
+const $ = id => document.getElementById(id);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} },
+};
+const state = { roster: [], name: '', pin: '', claimed: false, data: null, open: {} };
+const LOGGED_IN = ['step-today', 'step-count', 'step-cert', 'step-list'];
+const HW_TYPES = ['application/pdf', 'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'image/jpeg', 'image/png', 'image/heic', 'image/heif'];
+
+function show(id, on = true) { $(id).classList.toggle('hidden', !on); }
+function only(ids) { ['loading', 'step-name', 'step-pin', ...LOGGED_IN].forEach(id => show(id, ids.includes(id))); }
+function errText(code) {
+  return ({
+    pin: '密碼不對，請再試一次。',
+    pinformat: '密碼要是 4 個數字。',
+    locked: '輸錯太多次了，請 15 分鐘後再試，或直接找小馨子。',
+    claimed: '這個名字剛剛已經被設定密碼了。如果不是你設定的，請找小馨子。',
+    unclaimed: '這個名字還沒設定密碼，請重新點一次自己的名字。',
+    name: '名單裡找不到這個名字，請找小馨子。',
+    code: '簽到碼不對，請再確認一次。',
+    device: '這台裝置這一場已經幫別人簽過到了，不能再簽其他名字。每個人請用自己的手機或電腦簽到。',
+    nolive: '現在沒有開放簽到的共學（開始前 1 小時開放，開始後 4 小時結束）。',
+    hwclosed: '作業區還沒開放，開放後會通知大家。',
+    hwtype: '只收 PDF、Word 或照片檔。影片、錄音請貼雲端連結給老師。',
+    hwsize: '檔案太大了，請控制在 10MB 以內。',
+  })[code] || '系統忙碌中，請稍後再試，或找小馨子。（' + code + '）';
+}
+
+// ---------- 登入 ----------
+async function loadRoster() {
+  only(['loading']);
+  try {
+    const r = await api({ action: 'roster' });
+    if (!r.ok) throw new Error(r.error);
+    state.roster = r.students;
+    $('names').innerHTML = '<option value="">請選擇</option>' + r.students.map(s =>
+      `<option value="${esc(s.name)}">${esc(s.name)}${s.claimed ? '' : '（第一次使用）'}</option>`).join('');
+    only(['step-name']);
+  } catch (e) {
+    only(['step-name']);
+    $('name-err').textContent = '連不上系統，請確認網路後重新整理頁面。'; show('name-err');
+  }
+}
+function askPin(name) {
+  const s = state.roster.find(x => x.name === name);
+  state.name = name; state.claimed = !!(s && s.claimed);
+  $('pin1').value = ''; $('pin2').value = ''; show('pin-err', false);
+  show('pin2', !state.claimed);
+  if (state.claimed) {
+    $('pin-title').textContent = name + '，請輸入密碼';
+    $('pin-desc').textContent = '輸入你之前設定的 4 碼密碼。';
+    $('pin-help').textContent = '忘記密碼，或你從來沒設定過卻要你輸入密碼，請找小馨子幫你重設。';
+    $('pin-btn').textContent = '進入';
+  } else {
+    $('pin-title').textContent = name + '，設定你的密碼';
+    $('pin-desc').textContent = '第一次使用，請設定一組你自己記得住的 4 碼數字。之後這個名字只有你進得去。';
+    $('pin-help').textContent = '這台手機會記住你，下次打開就直接進來。換手機時才需要再輸入。';
+    $('pin-btn').textContent = '設定並進入';
+  }
+  only(['step-pin']);
+  $('pin1').focus();
+}
+async function submitPin() {
+  const p1 = $('pin1').value.trim(), p2 = $('pin2').value.trim();
+  show('pin-err', false);
+  if (!/^\d{4}$/.test(p1)) { $('pin-err').textContent = errText('pinformat'); show('pin-err'); return; }
+  if (!state.claimed && p1 !== p2) { $('pin-err').textContent = '兩次輸入的密碼不一樣，請再輸入一次。'; show('pin-err'); return; }
+  $('pin-btn').disabled = true;
+  try {
+    if (!state.claimed) {
+      const c = await api({ action: 'claim', name: state.name, pin: p1 });
+      if (!c.ok) throw new Error(c.error);
+    }
+    const ok = await login(state.name, p1);
+    if (!ok) throw new Error(state.lastError || 'pin');
+  } catch (e) {
+    $('pin-err').textContent = errText(e.message); show('pin-err');
+  } finally { $('pin-btn').disabled = false; }
+}
+async function login(name, pin) {
+  const r = await api({ action: 'login', name, pin });
+  if (!r.ok) { state.lastError = r.error; return false; }
+  state.name = name; state.pin = pin; state.data = r;
+  store.set('cl_name', name); store.set('cl_pin', pin);
+  $('hello').textContent = name + '，你好';
+  only(LOGGED_IN);
+  render();
+  return true;
+}
+function logout() {
+  store.del('cl_name'); store.del('cl_pin');
+  state.name = ''; state.pin = ''; state.data = null;
+  loadRoster();
+}
+
+// ---------- 畫面 ----------
+function sorted() { return state.data.sessions.slice().sort((a, b) => (a.date + a.start < b.date + b.start ? 1 : -1)); }
+function badge(st) {
+  if (!st) return '';
+  const tone = st.counts ? 'background:#E3EFE3;color:#24502A' : st.label === '未出席' ? '' : 'background:#F7E4DF;color:#7A231B';
+  return `<span class="badge" style="${tone}">${esc(st.label)}${st.counts ? '・算 1 次' : ''}</span>`;
+}
+// 沒成立的原因（舊紀錄寫在改判原因；新場次照系統判定的標籤）
+function whyNot(s, st) {
+  if (st.label === '待確認') return st.reason.replace(/^舊紀錄・待確認：/, '');
+  if (s.old) return '舊簽到表、Excel、截圖裡都沒有你這場的出席紀錄';
+  return st.label;
+}
+function render() {
+  const d = state.data, now = Date.now();
+  // 我的證照進度（只顯示本人，2026-12-06 Molly）
+  $('cert-table').innerHTML = certTable([state.name], d.certs || {}, d.counts || {}, { me: state.name });
+  // 累積
+  const sm = d.summary;
+  $('count').innerHTML = sm.start
+    ? `<p class="count-big">${sm.count} <small>/ ${sm.need} 次</small></p><p class="muted">起算：${ymd(sm.start)}（第一次共學）　期限：${ymd(sm.deadline)} 前</p>`
+    : `<p class="muted">還沒有共學紀錄，第一次簽到後開始累積。</p>`;
+  // 還沒成立的場次與原因（2026-12-06 Molly：每一場沒成立的原因都寫出來，讓本人自己舉證）
+  const nos = CL.sessionNos(d.sessions);
+  const notYet = sorted().slice().reverse().filter(s => CL.window(s).close < Date.now() && sm.start && s.date >= sm.start && d.mine[s.id] && !d.mine[s.id].counts); // 第一次共學之前的場次不列
+  if (notYet.length) $('count').innerHTML += `<h3>還沒算進去的場次（${notYet.length} 場）</h3><p class="hint">有參加的證明（聊天室或會議截圖、作業），請傳給小馨子，確認後就會算進去。</p>` +
+    `<ul class="dl">${notYet.map(s => `<li><span><span class="badge">${esc(nos[s.id] || '')}</span> ${ymd(s.date)}（${weekday(s.date)}）<br><small>${esc(whyNot(s, d.mine[s.id]))}</small></span></li>`).join('')}</ul>`;
+  // 每一場
+  const hwBy = {};
+  d.homework.forEach(h => { (hwBy[h.sid] = hwBy[h.sid] || []).push(h); });
+  $('sessions').innerHTML = sorted().filter(s => CL.window(s).open <= Date.now()).map(s => {
+    const st = d.mine[s.id];
+    const hws = hwBy[s.id] || [];
+    const mineHw = hws.filter(h => h.name === state.name);
+    const replay = safeUrl(s.replay), photo = safeUrl(s.photo);
+    const open = !!state.open[s.id];
+    return `<div class="sess"><button type="button" class="sess-head" data-toggle="${esc(s.id)}" aria-expanded="${open}">` +
+      `<span><span class="badge">${esc(nos[s.id] || '')}</span> <b>${sessTitleHtml(s)}</b><br>${ymd(s.date)}（${weekday(s.date)}）${esc(s.start)}${s.lead ? `・${esc(s.lead)}主持` : ''}</span>${badge(st)}</button>` +
+      `<div class="sess-body ${open ? '' : 'hidden'}">` +
+      `<div class="sess-links">${!replay ? '<span class="muted">回放還沒放上來</span>' : !replayOpen(s) ? `<span class="muted">回放已過期（到 ${ymd(s.replayUntil)}）</span>` : `<a class="btn" href="${esc(replay)}" target="_blank" rel="noopener">看回放</a>${s.replayUntil ? `<small class="muted">有效到 ${ymd(s.replayUntil)}</small>` : ''}`}` +
+      `${photo ? `<a class="btn ghost" href="${esc(photo)}" target="_blank" rel="noopener">當天合照</a>` : ''}</div>` +
+      (s.cases || []).map((c, i, all) => `<p><b>${all.length > 1 ? `個案 ${i + 1}` : '這場的個案'}</b><br>根源 ${esc(c.oils[0] || '－')}｜過程 ${esc(c.oils[1] || '－')}｜現況 ${esc(c.oils[2] || '－')}</p>`).join('') +
+      (s.note ? `<p class="muted">${esc(s.note)}</p>` : '') +
+      (st && !st.counts && (s.old || st.label === '待確認') ? `<p class="err" style="display:block">這場還沒算：${esc(whyNot(s, st))}。有參加的證明（截圖或作業），請直接傳給小馨子。</p>` : '') +
+      (s.old ? `<p class="hint">這是系統上線前的舊紀錄，次數依小馨子整理的簽到表與截圖；有不對的地方請跟小馨子說。</p></div></div>` : '') +
+      (s.old ? '' : `<h3>作業（${hws.length} 份）</h3>` +
+      (hws.length ? `<ul class="dl">${hws.map(h => `<li><span>${esc(h.name)}<br><small class="muted">${esc(h.file)}</small></span><button type="button" class="btn" data-hw="${esc(h.id)}">打開</button></li>`).join('')}</ul>` : '<p class="muted">還沒有人交作業。</p>') +
+      (d.hwOpen ? `<label class="btn upload">${mineHw.length ? '再交一份' : '上傳我的作業'}<input type="file" data-up="${esc(s.id)}" accept=".pdf,.doc,.docx,image/*" hidden></label>` +
+        `<p class="hint">PDF、Word 或照片，10MB 以內。上傳前請拿掉個案的真實姓名和可辨識的細節。</p>`
+        : '<p class="hint">作業區還沒開放，開放後會通知大家。</p>') +
+      `</div></div>`);
+  }).join('') || '<p class="muted">還沒有共學紀錄。</p>';
+}
+
+// ---------- 動作 ----------
+async function upload(input) {
+  const f = input.files[0]; if (!f) return;
+  show('list-err', false);
+  const type = f.type || (/\.docx$/i.test(f.name) ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' : /\.doc$/i.test(f.name) ? 'application/msword' : '');
+  if (!HW_TYPES.includes(type)) { $('list-err').textContent = errText('hwtype'); show('list-err'); input.value = ''; return; }
+  if (f.size > 10 * 1024 * 1024) { $('list-err').textContent = errText('hwsize'); show('list-err'); input.value = ''; return; }
+  const label = input.parentElement; const old = label.firstChild.textContent; label.firstChild.textContent = '上傳中…';
+  try {
+    const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1]); fr.onerror = no; fr.readAsDataURL(f); });
+    const r = await api({ action: 'hwUpload', name: state.name, pin: state.pin, sid: input.dataset.up, filename: f.name, mime: type, data });
+    if (!r.ok) throw new Error(r.error);
+    state.data = r; state.open[input.dataset.up] = true; render();
+  } catch (e) {
+    $('list-err').textContent = errText(e.message); show('list-err'); label.firstChild.textContent = old;
+  }
+}
+async function openHw(btn) {
+  const old = btn.textContent; btn.disabled = true; btn.textContent = '準備中…'; show('list-err', false);
+  try {
+    const r = await api({ action: 'hwGet', name: state.name, pin: state.pin, id: btn.dataset.hw });
+    if (!r.ok) throw new Error(r.error);
+    const bytes = Uint8Array.from(atob(r.data), c => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: r.mime || 'application/octet-stream' }));
+    const a = document.createElement('a'); a.href = url; a.download = r.filename; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch (e) { $('list-err').textContent = '打開失敗，請再試一次；一直不行請找小馨子。'; show('list-err'); }
+  finally { btn.disabled = false; btn.textContent = old; }
+}
+
+// ---------- 簽到（不用密碼：選名字＋輸入簽到碼，輸對自動簽到） ----------
+const sign = { names: [], live: [], next: null, name: store.get('cl_sign_name') || '', busy: false, done: null, err: '' };
+async function loadToday() {
+  try {
+    const r = await api({ action: 'today' });
+    if (!r.ok) throw new Error(r.error);
+    Object.assign(sign, { names: r.names, live: r.live, next: r.next });
+    if (sign.name && !sign.names.includes(sign.name)) sign.name = '';
+  } catch (e) { sign.err = '連不上系統，請確認網路後重新整理頁面。'; }
+  renderSign();
+}
+function renderSign() {
+  const box = $('sign-box');
+  if (sign.err && !sign.live.length) { box.innerHTML = `<div class="alert">${esc(sign.err)}</div>`; return; }
+  if (!sign.live.length) {
+    const n = sign.next;
+    box.innerHTML = `<p class="muted">現在沒有開放簽到的共學。${n ? `下一場：${ymd(n.date)}（${weekday(n.date)}）${esc(n.start)}${n.lead ? `，${esc(n.lead)}主持` : ''}，開始前 1 小時開放簽到。` : ''}</p>`;
+    return;
+  }
+  const s = sign.live[0];
+  const head = `<p class="sess-topic"><b>${sessTitleHtml(s)}</b></p><p><span class="badge">共學 ${esc(CL.termOf(s.date))} 期</span>　${ymd(s.date)}（${weekday(s.date)}）${esc(s.start)}${s.lead ? `・${esc(s.lead)}主持` : ''}</p>`;
+  if (sign.done) {
+    const d = sign.done;
+    box.innerHTML = head + `<div class="ok"><b>${esc(d.name)}，簽到完成 ${d.status.t ? hhmm(d.status.t) : ''}</b><br>${esc(d.status.label)}${d.status.counts ? '・算 1 次' : ''}　目前累積 ${d.summary.count} / ${d.summary.need} 次</div>`;
+    return;
+  }
+  box.innerHTML = head +
+    `<h3>① 選自己的名字</h3><select id="sign-name" class="name-select" aria-label="選自己的名字"><option value="">請選擇</option>${sign.names.map(n => `<option value="${esc(n)}"${sign.name === n ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select>` +
+    (sign.name ? `<h3>② 輸入簽到碼（4 位數字，在會議裡公布）</h3>` +
+      `<input type="text" id="sign-code" class="code-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" aria-label="簽到碼" placeholder="輸入 4 位數字">` +
+      `<p class="hint">輸入第 4 個數字就會自動送出。</p>` : '') +
+    `<div class="alert ${sign.err ? '' : 'hidden'}" id="sign-err">${esc(sign.err)}</div>`;
+  const c = $('sign-code'); if (c) c.focus();
+}
+function deviceId() { // 這台裝置的代號，用來擋同一台裝置幫別人簽到
+  let id = store.get('cl_device');
+  if (!id) { id = Math.random().toString(36).slice(2) + Date.now().toString(36); store.set('cl_device', id); }
+  return id;
+}
+async function trySign(code) {
+  if (sign.busy) return;
+  sign.busy = true; sign.err = '';
+  const c = $('sign-code'); if (c) c.disabled = true;
+  try {
+    const r = await api({ action: 'quickSign', name: sign.name, code, device: deviceId() });
+    if (!r.ok) throw new Error(r.error);
+    sign.done = { name: sign.name, status: r.status, summary: r.summary };
+    store.set('cl_sign_name', sign.name);
+  } catch (e) {
+    sign.err = e.message === 'locked' ? '輸錯太多次了，請 15 分鐘後再試，或直接找小馨子。' : errText(e.message);
+  } finally { sign.busy = false; renderSign(); }
+}
+$('sign-box').addEventListener('change', e => {
+  if (e.target.id === 'sign-name') { sign.name = e.target.value; sign.err = ''; renderSign(); }
+});
+$('sign-box').addEventListener('input', e => {
+  if (e.target.id !== 'sign-code') return;
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+  if (e.target.value.length === 4) trySign(e.target.value);
+});
+loadToday();
+
+// ---------- 證照進度 ----------
+$('cert-open').addEventListener('click', () => {
+  $('cert-form').innerHTML = certForm(((state.data.certs || {})[state.name] || {}).data);
+  show('cert-edit'); show('cert-open', false); show('cert-err', false);
+});
+$('cert-save').addEventListener('click', async () => {
+  const data = readCertForm($('cert-form'));
+  $('cert-save').disabled = true; show('cert-err', false);
+  try {
+    const r = await api({ action: 'certSave', name: state.name, pin: state.pin, data });
+    if (!r.ok) throw new Error(r.error);
+    state.data = r; render(); show('cert-edit', false); show('cert-open');
+  } catch (e) { $('cert-err').textContent = '儲存失敗，請再試一次。'; show('cert-err'); }
+  finally { $('cert-save').disabled = false; }
+});
+
+// ---------- 事件 ----------
+$('names').addEventListener('change', e => { if (e.target.value) askPin(e.target.value); });
+$('pin-back').addEventListener('click', () => only(['step-name']));
+$('pin-form').addEventListener('submit', e => { e.preventDefault(); submitPin(); });
+$('logout').addEventListener('click', logout);
+$('sessions').addEventListener('click', e => {
+  const t = e.target.closest('[data-toggle]'); if (t) { state.open[t.dataset.toggle] = !state.open[t.dataset.toggle]; render(); return; }
+  const h = e.target.closest('[data-hw]'); if (h) openHw(h);
+});
+$('sessions').addEventListener('change', e => { if (e.target.dataset.up) upload(e.target); });
+
+(async () => {
+  const n = store.get('cl_name'), p = store.get('cl_pin');
+  if (n && p) {
+    only(['loading']);
+    try { if (await login(n, p)) return; } catch (e) {}
+    store.del('cl_pin');
+  }
+  loadRoster();
+})();
+</script>
+</body>
+</html>
