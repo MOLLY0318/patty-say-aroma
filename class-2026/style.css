@@ -114,3 +114,4 @@ td.empty { color: #B9B2A5; }
 /* 第4堂植物油選項：商品照直接放在按鈕裡 */
 #oils .choice { flex: 1 1 140px; }
 .oil-img { display: block; width: 100%; max-width: 160px; aspect-ratio: 1; object-fit: contain; margin: 0 auto 8px; background: #fff; border-radius: 8px; }
+.oil-ing { margin-top: 4px; font-size: 12px; }

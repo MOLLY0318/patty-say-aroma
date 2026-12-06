@@ -11,7 +11,7 @@ const SESSIONS = [
     // 植物油 100ml 選擇（2026-12-06 Molly 決定；週三週六班一律 12/8（二）晚上 8 點截止，Molly 週三下午把油帶過去）
     oils: [
       { v: '自備', t: '自備', sub: '自己帶 100ml 植物油' },
-      { v: '普羅芳頂級複方基底油', t: '普羅芳 頂級複方基底油', sub: '100ml 附壓頭・65 折 832 元', order: true, img: 'img/oil-massage-100ml.jpg' },
+      { v: '普羅芳頂級複方基底油', t: '普羅芳 頂級複方基底油', sub: '100ml 附壓頭・65 折 832 元', ing: '成分：杏桃核仁油、向日葵油、玫瑰果油（有機）', order: true, img: 'img/oil-massage-100ml.jpg' },
       { v: '普羅芳甜杏仁油', t: '普羅芳 有機甜杏仁油', sub: '100ml 附壓頭・65 折 767 元', order: true, img: 'img/oil-sweet-almond-100ml.jpg' },
       { v: '老師提供', t: '老師提供', sub: 'NewMood 甜杏仁油分裝・容器與耗材費另計' },
     ],

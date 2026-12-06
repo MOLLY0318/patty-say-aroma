@@ -7,7 +7,7 @@
 <title>學員專區｜海賊嫚說芳療</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=16">
 </head>
 <body>
 <header class="top">
@@ -138,7 +138,7 @@
   </section>
 </main>
 
-<script src="common.js?v=16"></script>
+<script src="common.js?v=17"></script>
 <script>
 const $ = id => document.getElementById(id);
 const store = {
@@ -303,7 +303,7 @@ function renderChoices() {
     const closed = oilClosed(s);
     $('oils').innerHTML = s.oils.map(o => {
       const off = locked || (closed && state.oil !== o.v);
-      return `<button type="button" class="choice" data-oil="${esc(o.v)}" aria-pressed="${state.oil === o.v}" ${off ? 'disabled' : ''}>${o.img ? `<img class="oil-img" src="${esc(o.img)}" alt="${esc(o.t)}">` : ''}${esc(o.t)}<small>${esc(o.sub)}</small></button>`;
+      return `<button type="button" class="choice" data-oil="${esc(o.v)}" aria-pressed="${state.oil === o.v}" ${off ? 'disabled' : ''}>${o.img ? `<img class="oil-img" src="${esc(o.img)}" alt="${esc(o.t)}">` : ''}${esc(o.t)}<small>${esc(o.sub)}</small>${o.ing ? `<small class="oil-ing">${esc(o.ing)}</small>` : ''}</button>`;
     }).join('') + (closed ? `<p class="muted" style="flex-basis:100%">植物油已在 12/8（二）晚上 8 點截止${state.oil ? '' : '，還沒選的請直接私訊小馨子'}。</p>` : '');
   }
 }
