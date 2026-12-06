@@ -27,12 +27,14 @@
   <section class="card" id="next-card">
     <h2>下一次共學</h2>
     <div id="pub-next"><p class="muted">讀取中…</p></div>
+    <button class="btn" type="button" id="host-go">我是主持人，填寫這場的時間和油</button>
+    <p class="hint hidden" id="host-go-hint">請在下面選你的名字、輸入 4 碼密碼（第一次會請你先設一組），登入後會直接打開填寫表單。</p>
   </section>
 
   <p class="muted hidden" id="loading">載入中…</p>
 
   <section class="card hidden" id="step-name">
-    <h2>看累積次數與證照進度</h2>
+    <h2>登入：看累積次數、證照進度、填我負責的共學</h2>
     <p class="muted">點自己的名字，輸入你的 4 碼密碼；第一次使用會請你先設定一組。簽到不用密碼，用上面的「今天的共學簽到」就好。</p>
     <select id="names" class="name-select" aria-label="選自己的名字"></select>
     <div class="alert hidden" id="name-err"></div>
@@ -207,6 +209,7 @@ async function login(name, pin) {
   $('hello').textContent = name + '，你好';
   only(LOGGED_IN);
   render();
+  if (state.wantHost) { state.wantHost = false; goHost(); }
   return true;
 }
 function logout() {
@@ -398,6 +401,17 @@ function lineText(s) {
     `\n\n當天簽到連結與簽到碼會在共學開始時公布，請準時上線，結束時一起拍團體合照。`;
 }
 function showLine(s) { $('host-text').value = lineText(s); show('host-done'); }
+// 「下一次共學」卡片上的主持人按鈕：沒登入先登入，登入後直接打開填寫表單（2026-12-06 Molly）
+function goHost() {
+  const mine = mySessions();
+  if (mine.length) openHostForm(mine[0]); else openHostForm(null);
+  $('step-host').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+$('host-go').addEventListener('click', () => {
+  if (state.name && state.data) { goHost(); return; }
+  state.wantHost = true; show('host-go-hint');
+  $('step-name').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 $('host-new').addEventListener('click', () => openHostForm(null));
 $('host-cancel').addEventListener('click', () => { show('host-edit', false); show('host-new'); });
 $('host-edit').addEventListener('click', e => {
