@@ -138,7 +138,7 @@ function errText(code) {
     name: '名單裡找不到這個名字，請找小馨子。',
     code: '簽到碼不對，請再確認一次。',
     device: '這台裝置這一場已經幫別人簽過到了，不能再簽其他名字。每個人請用自己的手機或電腦簽到。',
-    nolive: '現在沒有開放簽到的共學（開始前 1 小時開放，開始後 4 小時結束）。',
+    nolive: '現在沒有開放簽到的共學。共學開始時，直播畫面會公布簽到碼。',
     hwclosed: '作業區還沒開放，開放後會通知大家。',
     hwtype: '只收 PDF、Word 或照片檔。影片、錄音請貼雲端連結給老師。',
     hwsize: '檔案太大了，請控制在 10MB 以內。',
@@ -314,7 +314,7 @@ function renderSign() {
   if (sign.err && !sign.live.length) { box.innerHTML = `<div class="alert">${esc(sign.err)}</div>`; return; }
   if (!sign.live.length) {
     const n = sign.next;
-    box.innerHTML = `<p class="muted">現在沒有開放簽到的共學。${n ? `下一場：${ymd(n.date)}（${weekday(n.date)}）${esc(n.start)}${n.lead ? `，${esc(n.lead)}主持` : ''}，開始前 1 小時開放簽到。` : ''}</p>`;
+    box.innerHTML = `<p class="muted">現在沒有開放簽到的共學。${n ? `下一場：${ymd(n.date)}（${weekday(n.date)}）${esc(n.start)}${n.lead ? `，${esc(n.lead)}主持` : ''}。共學開始時，直播畫面會公布簽到碼。` : ''}</p>`;
     return;
   }
   const s = sign.live[0];
