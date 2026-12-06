@@ -8,7 +8,7 @@
 <title>出席統計｜海賊嫚說芳療</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=17">
+<link rel="stylesheet" href="style.css?v=18">
 </head>
 <body>
 <header class="top">
@@ -71,14 +71,14 @@
 
   <section class="card hidden" id="recipe-card">
     <h2>第4堂全班配方</h2>
-    <p class="muted">依根源 → 過程 → 目的地；（老）＝用老師的油，（自）＝用自己的。材料費＝老師的精油＋植物油。</p>
+    <p class="muted">依根源 → 過程 → 目的地；（老）＝用老師的油，（自）＝用自己的。付老師＝老師的精油＋老師提供的植物油；付小馨子＝普羅芳植物油。學員頁只顯示合計。</p>
     <div class="table-wrap"><table class="overview" id="recipes"></table></div>
   </section>
 
   <div class="alert hidden" id="err"></div>
 </main>
 
-<script src="common.js?v=18"></script>
+<script src="common.js?v=19"></script>
 <script>
 const $ = id => document.getElementById(id);
 const key = new URLSearchParams(location.search).get('k') || '';
@@ -169,13 +169,30 @@ function renderRecipes() {
   show('price-btn', oils.length > 0 || needPlant);
   show('price-card', recipeShown()); show('recipe-card', recipeShown());
   const cell = x => x && x.oil ? `${esc(x.oil)} ${x.drops} 滴（${x.src === '老師' ? '老' : '自'}）` : '－';
-  $('recipes').innerHTML = `<tr><th>學員</th>${RECIPE.slots.map(s => `<th>${s}</th>`).join('')}<th>植物油</th><th>材料費</th></tr>` +
+  // 付款分開：老師的精油＋老師提供植物油 → 付老師；普羅芳植物油 → 付小馨子
+  const split = n => {
+    const r = state.recipes[n], plant = plantOf(n);
+    const oils = r ? recipeCost(r, '', state.prices) : { lines: [], pending: false, total: 0 };
+    let teacher = oils.pending ? null : oils.total, tPending = oils.pending;
+    if (plant === '老師提供') {
+      const v = state.prices[RECIPE.teacherPlant];
+      if (v == null) { tPending = true; teacher = null; } else if (teacher != null) teacher += Number(v);
+    }
+    const molly = RECIPE.plantPrice[plant] && plant !== '自備' ? RECIPE.plantPrice[plant] : 0;
+    return { filled: !!r, teacher: tPending ? null : Math.round(teacher), molly };
+  };
+  let sumT = 0, sumM = 0, anyPending = false;
+  $('recipes').innerHTML = `<tr><th>學員</th>${RECIPE.slots.map(s => `<th>${s}</th>`).join('')}<th>植物油</th><th>付老師</th><th>付小馨子</th></tr>` +
     state.students.map(n => {
       const r = state.recipes[n];
-      const c = r ? recipeCost(r, plantOf(n), state.prices) : null;
+      const x = split(n);
+      if (x.teacher == null) anyPending = true; else sumT += x.teacher;
+      sumM += x.molly;
+      const tCell = !x.filled && plantOf(n) !== '老師提供' ? '還沒填' : x.teacher == null ? '待定價' : money(x.teacher) + (x.filled ? '' : '（配方還沒填）');
       return `<tr><td>${esc(n)}</td>${RECIPE.slots.map((_, i) => `<td class="${r ? '' : 'empty'}">${r ? cell(r.slots[i]) : '－'}</td>`).join('')}` +
-        `<td>${esc(plantOf(n) || '－')}</td><td>${r ? (c.lines.length ? (c.pending ? '待定價' : money(c.total)) : '0 元') : '還沒填'}</td></tr>`;
-    }).join('');
+        `<td>${esc(plantOf(n) || '－')}</td><td>${tCell}</td><td>${x.molly ? money(x.molly) : '－'}</td></tr>`;
+    }).join('') +
+    `<tr><td><b>合計</b></td><td colspan="${RECIPE.slots.length + 1}"></td><td><b>${money(sumT)}</b>${anyPending ? '<small>（有待定價）</small>' : ''}</td><td><b>${money(sumM)}</b></td></tr>`;
 }
 function recipeShown() { return Date.now() >= new Date(RECIPE.opens).getTime() || Object.keys(state.recipes).length > 0; }
 async function savePrices() {
