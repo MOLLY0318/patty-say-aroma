@@ -19,14 +19,14 @@
   </div>
 </header>
 <main>
-  <section class="card" id="pub-card">
-    <h2>共學一覽</h2>
-    <div id="pub"><p class="muted">讀取中…</p></div>
-  </section>
-
   <section class="card" id="sign-card">
     <h2>今天的共學簽到</h2>
     <div id="sign-box"><p class="muted">載入中…</p></div>
+  </section>
+
+  <section class="card" id="next-card">
+    <h2>下一次共學</h2>
+    <div id="pub-next"><p class="muted">讀取中…</p></div>
   </section>
 
   <p class="muted hidden" id="loading">載入中…</p>
@@ -102,6 +102,11 @@
     <p class="muted">回放影片放在老師的雲端，由老師用 email 開放給大家；打不開請直接跟老師說。作業照舊交在共學 LINE 群組的記事本，這個頁面只做次數統計。</p>
     <div id="sessions"></div>
     <div class="alert hidden" id="list-err"></div>
+  </section>
+
+  <section class="card" id="stats-card">
+    <h2>共學統計</h2>
+    <div id="pub"><p class="muted">讀取中…</p></div>
   </section>
 </main>
 
@@ -360,7 +365,7 @@ function mySessions() { return (state.data.sessions || []).filter(s => !s.old &&
 function renderHost() {
   const mine = mySessions();
   $('host-list').innerHTML = mine.length
-    ? `<ul class="dl">${mine.map(s => `<li><span>${ymd(s.date)}（${weekday(s.date)}）${esc(SLOTS[s.start] || s.start)}<br><small>${sessTitleHtml(s)}</small></span><span><button type="button" class="btn ghost" data-host-edit="${esc(s.id)}">修改</button> <button type="button" class="btn ghost" data-host-text="${esc(s.id)}">公告</button></span></li>`).join('')}</ul>`
+    ? `<ul class="dl">${mine.map(s => `<li><span>${ymd(s.date)}（${weekday(s.date)}）${esc(SLOTS[s.start] || s.start)}<br><small>${sessTitleHtml(s)}</small></span><span><button type="button" class="btn" data-host-edit="${esc(s.id)}">修改</button> <button type="button" class="btn" data-host-text="${esc(s.id)}">公告</button></span></li>`).join('')}</ul>`
     : '<p class="muted">目前沒有你負責的場次。</p>';
 }
 function oilSelect(val) {
@@ -472,15 +477,15 @@ async function loadPublic() {
       ? `<p class="count-big" style="font-size:1.3em">${ymd(next.date)}（${weekday(next.date)}）${esc(next.start)}</p><p>分享：<b>${esc(next.lead || '還沒排定')}</b></p>` +
         ((next.cases || []).some(c => (c.oils || []).some(Boolean)) ? `<p class="muted">${sessTitleHtml(next)}</p>` : '<p class="muted">油還沒公布</p>')
       : '<p class="muted">下一場還沒排定</p>';
+    $('pub-next').innerHTML = nextHtml;
     $('pub').innerHTML =
-      `<h3>下一次共學</h3>${nextHtml}` +
       `<h3>到目前為止</h3><p>一共辦了 <b>${done.length}</b> 場共學；48 支精油已經出場 <b>${used.length}</b> 支，還有 <b>${unused.length}</b> 支沒被抽到。</p>` +
       `<h3>還沒被抽到的油（${unused.length} 支）</h3><p>${unused.length ? unused.map(esc).join('、') : '全部都出場過了！'}</p>` +
       (extra.length ? `<h3>誤入歧途的新夥伴（不在 48 支清單裡，${extra.length} 支）</h3><p>${extra.map(o => `${esc(o)}（${cnt[o]} 次）`).join('、')}</p>` : '') +
       `<details><summary><b>每支油的出場次數</b>（點開看全部）</summary><ul class="dl">` +
       rank.map(o => `<li><span>${esc(o)}${OIL_NAMES.includes(o) ? '' : ' <small class="muted">清單外</small>'}</span><span style="display:flex;align-items:center;gap:8px;min-width:45%"><span style="flex:1;background:#E9E1D3;border-radius:4px;height:10px"><span style="display:block;height:10px;border-radius:4px;background:#A8442E;width:${Math.round(cnt[o] / max * 100)}%"></span></span>${cnt[o]} 次（${Math.round(cnt[o] / done.length * 100)}% 場次）</span></li>`).join('') +
       `</ul></details>`;
-  } catch (e) { $('pub').innerHTML = '<p class="muted">暫時讀不到，請稍後再試。</p>'; }
+  } catch (e) { $('pub').innerHTML = $('pub-next').innerHTML = '<p class="muted">暫時讀不到，請稍後再試。</p>'; }
 }
 loadPublic();
 
