@@ -77,6 +77,7 @@ function mockApi(r) {
     const st = statusOf(); const sum = CL.memberSummary(r.name, sessions, st);
     return { ok: true, session: s, status: st[s.id].people[r.name], summary: { start: sum.start, deadline: sum.deadline, count: sum.count, need: sum.need } };
   }
+  if (r.action === 'overview') return { ok: true, sessions: sessions.map(s => ({ date: s.date, start: s.start, lead: s.lead, cases: s.cases })) };
   if (r.action === 'roster') return { ok: true, students: ACTIVE.map(n => ({ name: n, claimed: !!pins[n] })) };
   if (!NAMES.includes(r.name)) return { ok: false, error: 'name' };
   if (!/^\d{4}$/.test(r.pin || '')) return { ok: false, error: 'pinformat' };
@@ -85,6 +86,18 @@ function mockApi(r) {
   if (pins[r.name] !== r.pin) return { ok: false, error: 'pin' };
   if (r.action === 'login' || r.action === 'mine') return view(r.name);
   if (r.action === 'certSave') { const old = (certs[r.name] || {}).data || {}; certs[r.name] = { data: { ...r.data, cases: old.cases || 0, stories: old.stories || 0 }, status: '本人填寫', time: '今天' }; put('cl_mock_certs', certs); return view(r.name); }
+  if (r.action === 'hostSave') { // 測試模式：主持人自己填（規則同後台）
+    const x = r.session || {}; const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    if (x.date < today) return { ok: false, error: 'past' };
+    if (!['10:00', '20:00'].includes(x.start)) return { ok: false, error: 'slot' };
+    const cases = (x.cases || []).filter(c => (c.oils || []).some(Boolean)).slice(0, 2); if (!cases.length) return { ok: false, error: 'nooil' };
+    let old = x.id ? sessions.find(s => s.id === x.id) : null; if (x.id && (!old || old.old || old.lead !== r.name)) return { ok: false, error: 'notmine' };
+    const id = old ? old.id : 'S' + x.date.replace(/-/g, '') + x.start.replace(':', '');
+    const clash = sessions.find(s => s.id === id && s !== old); if (clash && clash.lead !== r.name) return { ok: false, error: 'taken' };
+    const row = { ...(old || clash || {}), id, date: x.date, start: x.start, lead: r.name, cases, code: (old || clash || {}).code || String(Math.floor(1000 + Math.random() * 9000)) };
+    const i = sessions.findIndex(s => s.id === id); if (i >= 0) sessions[i] = row; else sessions.push(row);
+    put('cl_mock_sessions', sessions); return { ...view(r.name), saved: id };
+  }
   if (r.action === 'signin') {
     const s = sessions.find(x => x.id === r.sid); if (!s) return { ok: false, error: 'session' };
     const w = CL.window(s), now = Date.now();
