@@ -8,7 +8,7 @@
 <title>共學管理｜海賊嫚說芳療</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <header class="top">
@@ -25,8 +25,9 @@
     <p class="muted">這個頁面需要專用連結才能看到，請向小幫手索取。</p>
   </section>
 
-  <section class="card hidden" id="form-card">
-    <div class="row"><h2 id="form-title">新增一場共學</h2><button class="btn ghost hidden" type="button" id="form-new">改成新增</button></div>
+  <section class="card hidden" id="form-card"><details class="fold" id="form-fold">
+    <summary><h2 id="form-title">＋ 新增一場共學</h2></summary>
+    <div class="row"><span></span><button class="btn ghost hidden" type="button" id="form-new">改成新增</button></div>
     <p class="muted">平常由抽到的分享者自己在成員頁填；這裡給小馨子新增、補填或修改。期別和第幾場（例如 4-3）系統自動算。日期和時間決定簽到時段（開始前 1 小時到開始後 4 小時）。回放連結貼老師雲端影片的分享網址，誰能看仍照老師用 email 設定的權限。</p>
     <div class="sess-form">
       <label>日期<input type="date" id="f-date"></label>
@@ -42,16 +43,17 @@
     <button class="btn" type="button" id="f-save">儲存</button>
     <div class="ok hidden" id="f-ok"></div>
     <div class="alert hidden" id="f-err"></div>
-  </section>
+  </details></section>
 
-  <section class="card hidden" id="sess-card">
-    <div class="row"><h2>每一場</h2><button class="btn ghost" type="button" id="refresh">重新整理</button></div>
+  <section class="card hidden" id="sess-card"><details class="fold">
+    <summary><h2>每一場</h2><span class="fold-meta" id="sess-meta"></span></summary>
+    <div class="row"><span></span><button class="btn ghost" type="button" id="refresh">重新整理</button></div>
     <p class="muted">每場有一組 4 位簽到碼，開場時請主持人或小馨子在會議裡唸出來（或按「放大顯示」分享畫面）；成員選名字、輸入簽到碼就完成簽到。點一場打開名單。成立＝準時（開始後 15 分鐘內，提早到也算）＋結束合照裡有；遲到、合照沒有、沒到，交作業（看過回放）也成立；需要時用「改判」。</p>
     <div id="sessions"></div>
-  </section>
+  </details></section>
 
-  <section class="card hidden" id="cert-card">
-    <h2>證照進度（全班）</h2>
+  <section class="card hidden" id="cert-card"><details class="fold">
+    <summary><h2>證照進度（全班）</h2></summary>
     <p class="muted">同學自己填的標「本人填寫」，看過沒問題按「確認」。個案報告、植物側寫故事只能在這裡填（老師認可通過的數量），按「代填」。</p>
     <div class="table-wrap" id="cert-table"></div>
     <div class="hidden" id="cert-edit">
@@ -60,20 +62,25 @@
       <button class="btn" type="button" id="cert-save">儲存（直接標已確認）</button>
       <button class="btn ghost" type="button" id="cert-cancel">取消</button>
     </div>
-  </section>
+  </details></section>
 
-  <section class="card hidden" id="total-card">
-    <h2>成員累積總覽</h2>
+  <section class="card hidden" id="total-card"><details class="fold">
+    <summary><h2>成員累積總覽</h2></summary>
     <p class="muted">從第一次共學算起，3 年內參加 24 次。</p>
     <div class="table-wrap"><table class="overview" id="totals"></table></div>
-  </section>
+  </details></section>
+
+  <section class="card hidden" id="oil-card"><details class="fold">
+    <summary><h2>精油統計</h2><span class="fold-meta" id="oil-meta"></span></summary>
+    <div id="oil-stats"></div>
+  </details></section>
 
   <div class="alert hidden" id="err"></div>
 </main>
 <datalist id="oil-list"></datalist>
 
 <script src="core.js?v=7"></script>
-<script src="common.js?v=19"></script>
+<script src="common.js?v=20"></script>
 <script src="certui.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -87,7 +94,7 @@ async function load() {
     const r = await api({ action: 'stats', key });
     if (!r.ok) { if (r.error === 'key') { show('nokey'); return; } throw new Error(r.error); }
     state.d = r;
-    ['form-card', 'sess-card', 'cert-card', 'total-card'].forEach(id => show(id));
+    ['form-card', 'sess-card', 'cert-card', 'total-card', 'oil-card'].forEach(id => show(id));
     render();
   } catch (e) {
     $('err').textContent = '讀取失敗，請稍後按「重新整理」。'; show('err');
@@ -132,6 +139,10 @@ function render() {
       }).join('') + `</table></div></div></div>`;
   }).join('') || '<p class="muted">還沒有場次，先在上面新增一場。</p>';
 
+  const done = d.sessions.filter(s => CL.window(s).start <= Date.now());
+  $('sess-meta').textContent = `${d.sessions.length} 場`;
+  $('oil-stats').innerHTML = oilStatsHtml(done);
+  $('oil-meta').textContent = `已辦 ${done.length} 場`;
   const counts = Object.fromEntries(d.members.map(m => [m.name, CL.memberSummary(m.name, d.sessions, st)]));
   $('cert-table').innerHTML = certTable(d.names, d.certs || {}, counts, { teacher: true });
   $('totals').innerHTML = `<tr><th>成員</th><th>期別</th><th>起算</th><th>期限</th><th>次數</th></tr>` +
@@ -149,7 +160,8 @@ function fillForm(s) {
   $('f-until').value = s ? (s.replayUntil || '') : '';
   renderCases(s && s.cases && s.cases.length ? s.cases : [{ by: '', oils: ['', '', ''] }]);
   $('f-replay').value = s ? s.replay : ''; $('f-photo').value = s ? s.photo : ''; $('f-note').value = s ? s.note : '';
-  $('form-title').textContent = s ? `修改 ${ymd(s.date)} 這一場` : '新增一場共學';
+  $('form-title').textContent = s ? `修改 ${ymd(s.date)} 這一場` : '＋ 新增一場共學';
+  if (s) $('form-fold').open = true;
   show('form-new', !!s); show('f-ok', false); show('f-err', false);
   $('f-date').disabled = $('f-start').disabled = !!s; // 日期時間決定場次代號，改了會變另一場
 }

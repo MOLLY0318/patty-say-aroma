@@ -7,7 +7,7 @@
 <title>共學成員專區｜海賊嫚說芳療</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&family=Noto+Serif+TC:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 </head>
 <body>
 <header class="top">
@@ -113,7 +113,7 @@
 </main>
 
 <script src="core.js?v=7"></script>
-<script src="common.js?v=19"></script>
+<script src="common.js?v=20"></script>
 <script src="certui.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -480,25 +480,12 @@ async function loadPublic() {
     const now = Date.now();
     const done = r.sessions.filter(s => CL.window(s).start <= now);
     const next = r.sessions.filter(s => CL.window(s).start > now).sort((a, b) => (a.date + a.start < b.date + b.start ? -1 : 1))[0];
-    const cnt = {}; let total = 0;
-    done.forEach(s => (s.cases || []).forEach(c => (c.oils || []).forEach(o => { if (o) { cnt[o] = (cnt[o] || 0) + 1; total++; } })));
-    const used = OIL_NAMES.filter(o => cnt[o]);
-    const unused = OIL_NAMES.filter(o => !cnt[o]);
-    const extra = Object.keys(cnt).filter(o => !OIL_NAMES.includes(o));
-    const max = Math.max(1, ...Object.values(cnt));
-    const rank = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b, 'zh-Hant'));
     const nextHtml = next
       ? `<p class="count-big" style="font-size:1.3em">${ymd(next.date)}（${weekday(next.date)}）${esc(next.start)}</p><p>分享：<b>${esc(next.lead || '還沒排定')}</b></p>` +
         ((next.cases || []).some(c => (c.oils || []).some(Boolean)) ? `<p class="muted">${sessTitleHtml(next)}</p>` : '<p class="muted">油還沒公布</p>')
       : '<p class="muted">下一場還沒排定</p>';
     $('pub-next').innerHTML = nextHtml;
-    $('pub').innerHTML =
-      `<h3>到目前為止</h3><p>一共辦了 <b>${done.length}</b> 場共學；48 支精油已經出場 <b>${used.length}</b> 支，還有 <b>${unused.length}</b> 支沒被抽到。</p>` +
-      `<h3>還沒被抽到的油（${unused.length} 支）</h3><p>${unused.length ? unused.map(esc).join('、') : '全部都出場過了！'}</p>` +
-      (extra.length ? `<h3>誤入歧途的新夥伴（不在 48 支清單裡，${extra.length} 支）</h3><p>${extra.map(o => `${esc(o)}（${cnt[o]} 次）`).join('、')}</p>` : '') +
-      `<details><summary><b>每支油的出場次數</b>（點開看全部）</summary><ul class="dl">` +
-      rank.map(o => `<li><span>${esc(o)}${OIL_NAMES.includes(o) ? '' : ' <small class="muted">清單外</small>'}</span><span style="display:flex;align-items:center;gap:8px;min-width:45%"><span style="flex:1;background:#E9E1D3;border-radius:4px;height:10px"><span style="display:block;height:10px;border-radius:4px;background:#A8442E;width:${Math.round(cnt[o] / max * 100)}%"></span></span>${cnt[o]} 次（${Math.round(cnt[o] / done.length * 100)}% 場次）</span></li>`).join('') +
-      `</ul></details>`;
+    $('pub').innerHTML = oilStatsHtml(done);
   } catch (e) { $('pub').innerHTML = $('pub-next').innerHTML = '<p class="muted">暫時讀不到，請稍後再試。</p>'; }
 }
 loadPublic();

@@ -5,6 +5,23 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbwTRsSBmWgFqi-Bgve8_gPF
 // 共學用的油名清單（管理頁輸入時的建議選項，跟培訓那 48 支同名；也可以自己打別的）
 const OIL_NAMES = ['乳香', '大西洋雪松', '大馬士革玫瑰', '安息香', '完全依蘭', '小茴香', '小豆蔻', '山雞椒', '岩蘭草', '廣藿香', '德國洋甘菊', '快樂鼠尾草', '摩洛哥茉莉', '月桂', '杜松果', '橙花', '檸檬', '檸檬香茅', '歐洲赤松', '沒藥', '波旁天竺葵', '澳洲尤加利', '牛膝草', '玫瑰草', '甜橙', '甜茴香', '百里酚百里香', '真正薰衣草', '穗甘松', '絲柏', '維吉尼亞雪松', '義大利永久花', '肉豆蔻', '胡椒薄荷', '芫荽籽', '苦橙葉', '茶樹', '葡萄柚', '薑', '藏茴香', '西伯利亞冷杉', '西洋蓍草', '桉油醇迷迭香', '錫蘭肉桂', '香蜂草', '香檸檬', '甜馬鬱蘭', '黑雲杉'];
 
+// 精油統計（成員頁「共學統計」與管理頁共用；done＝已經辦過的場次）
+function oilStatsHtml(done) {
+  const cnt = {};
+  done.forEach(s => (s.cases || []).forEach(c => (c.oils || []).forEach(o => { if (o) cnt[o] = (cnt[o] || 0) + 1; })));
+  const used = OIL_NAMES.filter(o => cnt[o]);
+  const unused = OIL_NAMES.filter(o => !cnt[o]);
+  const extra = Object.keys(cnt).filter(o => !OIL_NAMES.includes(o));
+  const max = Math.max(1, ...Object.values(cnt));
+  const rank = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a] || a.localeCompare(b, 'zh-Hant'));
+  return `<h3>到目前為止</h3><p>一共辦了 <b>${done.length}</b> 場共學；48 支精油已經出場 <b>${used.length}</b> 支，還有 <b>${unused.length}</b> 支沒被抽到。</p>` +
+    `<h3>還沒被抽到的油（${unused.length} 支）</h3><p>${unused.length ? unused.map(esc).join('、') : '全部都出場過了！'}</p>` +
+    (extra.length ? `<h3>誤入歧途的新夥伴（不在 48 支清單裡，${extra.length} 支）</h3><p>${extra.map(o => `${esc(o)}（${cnt[o]} 次）`).join('、')}</p>` : '') +
+    `<details><summary><b>每支油的出場次數</b>（點開看全部）</summary><ul class="dl">` +
+    rank.map(o => `<li><span>${esc(o)}${OIL_NAMES.includes(o) ? '' : ' <small class="muted">清單外</small>'}</span><span style="display:flex;align-items:center;gap:8px;min-width:45%"><span style="flex:1;background:#E9E1D3;border-radius:4px;height:10px"><span style="display:block;height:10px;border-radius:4px;background:#A8442E;width:${Math.round(cnt[o] / max * 100)}%"></span></span>${cnt[o]} 次（${Math.round(cnt[o] / Math.max(1, done.length) * 100)}% 場次）</span></li>`).join('') +
+    `</ul></details>`;
+}
+
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
