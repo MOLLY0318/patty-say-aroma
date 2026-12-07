@@ -52,6 +52,23 @@
     <div id="sessions"></div>
   </details></section>
 
+  <section class="card hidden" id="roster-card"><details class="fold">
+    <summary><h2>分享輪值表</h2><span class="fold-meta" id="roster-meta"></span></summary>
+    <p class="muted">輪到的人從前一個月 1 號起，登入成員頁會看到「主領人」區塊，只能填自己那個月。↑↓ 跟上下一個月對調；「插入」把一位成員插進這個月，後面的人都往後延一個月；✕ 拿掉這個人，後面的人往前遞補。改完記得按「儲存輪值表」。</p>
+    <div class="table-wrap"><table class="overview" id="roster-table"></table></div>
+    <div class="sess-links" style="margin-top:10px">
+      <button class="btn ghost" type="button" id="ro-addmonth">＋ 加下一個月</button>
+      <button class="btn" type="button" id="ro-save">儲存輪值表</button>
+    </div>
+    <div class="ok hidden" id="ro-ok"></div>
+    <div class="alert hidden" id="ro-err"></div>
+    <h3>新增共學成員</h3>
+    <p class="muted">新夥伴加入共學時，先在這裡加名字（要跟他在 LINE 群組用的稱呼一樣好認），就能排進輪值表，也能在簽到名單選到。</p>
+    <div class="ov-row"><input type="text" id="mem-name" maxlength="20" placeholder="例如：小明"><button class="btn" type="button" id="mem-add">新增成員</button></div>
+    <div class="ok hidden" id="mem-ok"></div>
+    <div class="alert hidden" id="mem-err"></div>
+  </details></section>
+
   <section class="card hidden" id="cert-card"><details class="fold">
     <summary><h2>證照進度（全班）</h2></summary>
     <p class="muted">同學自己填的標「本人填寫」，看過沒問題按「確認」。個案報告、植物側寫故事只能在這裡填（老師認可通過的數量），按「代填」。</p>
@@ -80,7 +97,7 @@
 <datalist id="oil-list"></datalist>
 
 <script src="core.js?v=8"></script>
-<script src="common.js?v=21"></script>
+<script src="common.js?v=22"></script>
 <script src="certui.js?v=1"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -94,7 +111,8 @@ async function load() {
     const r = await api({ action: 'stats', key });
     if (!r.ok) { if (r.error === 'key') { show('nokey'); return; } throw new Error(r.error); }
     state.d = r;
-    ['form-card', 'sess-card', 'cert-card', 'total-card', 'oil-card'].forEach(id => show(id));
+    if (!state.roDirty) state.ro = (r.roster || []).map(x => ({ month: x.month, name: x.name, line: x.line || '' }));
+    ['form-card', 'sess-card', 'roster-card', 'cert-card', 'total-card', 'oil-card'].forEach(id => show(id));
     render();
   } catch (e) {
     $('err').textContent = '讀取失敗，請稍後按「重新整理」。'; show('err');
@@ -139,6 +157,7 @@ function render() {
       }).join('') + `</table></div></div></div>`;
   }).join('') || '<p class="muted">還沒有場次，先在上面新增一場。</p>';
 
+  renderRoster();
   const done = d.sessions.filter(s => CL.window(s).start <= Date.now());
   $('sess-meta').textContent = `${d.sessions.length} 場`;
   $('oil-stats').innerHTML = oilStatsHtml(done);
@@ -251,6 +270,70 @@ function showBig(code) {
   d.innerHTML = `<span>今天的簽到碼</span><b>${esc(code)}</b><span>點一下關閉</span>`;
   d.addEventListener('click', () => d.remove()); document.body.appendChild(d);
 }
+// ---------- 分享輪值表（Molly 2026-12-07：新人穿插、抽籤排順序，在這裡改）----------
+function renderRoster() {
+  const ro = state.ro || [], names = state.d.members.filter(m => !m.left).map(m => m.name);
+  const cur = CL.monthOf(Date.now());
+  const opts = sel => `<option value="">（還沒排）</option>` + names.concat(sel && !names.includes(sel) ? [sel] : []).map(n => `<option${n === sel ? ' selected' : ''}>${esc(n)}</option>`).join('');
+  $('roster-table').innerHTML = `<tr><th>月份</th><th>輪值</th><th>調整</th></tr>` + ro.map((x, i) =>
+    `<tr${x.month === cur ? ' style="background:#FBF3E4"' : ''}><td>${x.month.replace('-', '/')}${x.month === cur ? '<br><small class="muted">這個月</small>' : ''}</td>` +
+    `<td><select data-ro-name="${i}" aria-label="${x.month} 輪值">${opts(x.name)}</select>${x.line && x.line !== x.name ? `<small class="muted" style="display:block">LINE：${esc(x.line)}</small>` : ''}</td>` +
+    `<td><div class="ov-row"><button type="button" class="btn ghost" data-ro-up="${i}" ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn ghost" data-ro-down="${i}" ${i < ro.length - 1 ? '' : 'disabled'}>↓</button>` +
+    `<button type="button" class="btn ghost" data-ro-ins="${i}">插入</button><button type="button" class="btn ghost" data-ro-del="${i}">✕</button></div></td></tr>`).join('');
+  const now = CL.dutyOf(ro, cur), nx = CL.dutyOf(ro, CL.nextMonth(cur));
+  $('roster-meta').textContent = `${now && now.name ? `這個月 ${now.name}` : ''}${nx && nx.name ? `・下個月 ${nx.name}` : ''}${state.roDirty ? '・還沒儲存' : ''}`;
+}
+function roChanged() { state.roDirty = true; show('ro-ok', false); renderRoster(); }
+// 名字（含 LINE 名稱）照順序往後推或往前補，月份不動
+function roShift(from, dir) {
+  const ro = state.ro, people = ro.map(x => ({ name: x.name, line: x.line }));
+  if (dir > 0) { // 插入：from 那格空出來，後面往後延，必要時多加一個月
+    const last = ro[ro.length - 1];
+    ro.push({ month: CL.nextMonth(last.month), name: '', line: '' });
+    for (let k = ro.length - 1; k > from; k--) { ro[k].name = people[k - 1].name; ro[k].line = people[k - 1].line; }
+    ro[from].name = ''; ro[from].line = '';
+  } else { // 拿掉：後面往前補，最後一格空出來
+    for (let k = from; k < ro.length - 1; k++) { ro[k].name = people[k + 1].name; ro[k].line = people[k + 1].line; }
+    ro[ro.length - 1].name = ''; ro[ro.length - 1].line = '';
+  }
+}
+$('roster-table').addEventListener('change', e => { const i = e.target.dataset.roName; if (i !== undefined) { state.ro[i].name = e.target.value; state.ro[i].line = ''; roChanged(); } });
+$('roster-table').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const ro = state.ro;
+  const swap = (a, c) => { const t = { name: ro[a].name, line: ro[a].line }; ro[a].name = ro[c].name; ro[a].line = ro[c].line; ro[c].name = t.name; ro[c].line = t.line; };
+  if (b.dataset.roUp !== undefined) swap(+b.dataset.roUp, +b.dataset.roUp - 1);
+  else if (b.dataset.roDown !== undefined) swap(+b.dataset.roDown, +b.dataset.roDown + 1);
+  else if (b.dataset.roIns !== undefined) roShift(+b.dataset.roIns, 1);
+  else if (b.dataset.roDel !== undefined) roShift(+b.dataset.roDel, -1);
+  else return;
+  roChanged();
+});
+$('ro-addmonth').addEventListener('click', () => {
+  const ro = state.ro; ro.push({ month: ro.length ? CL.nextMonth(ro[ro.length - 1].month) : CL.monthOf(Date.now()), name: '', line: '' }); roChanged();
+});
+$('ro-save').addEventListener('click', async () => {
+  show('ro-err', false); $('ro-save').disabled = true;
+  try {
+    const r = await api({ action: 'rosterSave', key, roster: state.ro });
+    if (!r.ok) throw new Error(r.error);
+    state.roDirty = false; state.d.roster = r.roster; state.ro = r.roster.map(x => ({ ...x }));
+    renderRoster(); $('ro-ok').textContent = '輪值表已儲存，成員頁馬上照新的順序。'; show('ro-ok');
+  } catch (e) { $('ro-err').textContent = '輪值表沒有存成功，請再按一次。'; show('ro-err'); }
+  finally { $('ro-save').disabled = false; }
+});
+$('mem-add').addEventListener('click', async () => {
+  const name = $('mem-name').value.trim(); show('mem-ok', false); show('mem-err', false);
+  if (!name) { $('mem-err').textContent = '請先打名字。'; show('mem-err'); return; }
+  $('mem-add').disabled = true;
+  try {
+    const r = await api({ action: 'memberAdd', key, name });
+    if (!r.ok) throw new Error(r.error);
+    $('mem-name').value = ''; await load();
+    $('mem-ok').textContent = `已新增「${name}」。現在可以在上面的輪值表選到他；他第一次登入成員頁時自己設密碼。`; show('mem-ok');
+  } catch (e) { $('mem-err').textContent = e.message === 'exists' ? '這個名字已經在成員名單裡了。' : '沒有新增成功，請再試一次。'; show('mem-err'); }
+  finally { $('mem-add').disabled = false; }
+});
+
 $('cert-table').addEventListener('click', async e => {
   const ed = e.target.closest('[data-certedit]');
   if (ed) { state.certWho = ed.dataset.certedit; $('cert-who').textContent = `代填：${state.certWho}`; $('cert-form').innerHTML = certForm(((state.d.certs || {})[state.certWho] || {}).data, { teacher: true }); show('cert-edit'); $('cert-edit').scrollIntoView({ behavior: 'smooth' }); return; }

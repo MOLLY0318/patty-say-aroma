@@ -49,11 +49,11 @@ async function api(body) {
 function mockApi(r) {
   const get = (k, d) => JSON.parse(localStorage.getItem(k) || d);
   const put = (k, v) => localStorage.setItem(k, JSON.stringify(v));
-  const ACTIVE = ['小馨子', '寰兒', 'Irene', '玥泫', '欣妤', '復生', '寶妹', '孟含', '詩涵', '葵', '香君', 'Rosa', '南瓜'];
+  const ACTIVE = ['小馨子', '寰兒', 'Irene', '玥泫', '欣妤', '復生', '寶妹', '孟含', '詩涵', '葵', '香君', 'Rosa', '南瓜'].concat(get('cl_mock_extra', '[]'));
   const LEFT = ['怡君', '妍晞', 'vina', '偲維', 'Rose'];
   const NAMES = ACTIVE.concat(LEFT);
   // 測試模式的輪值表（正式版在試算表「輪值」分頁）
-  const ROSTER = [{ month: '2026-12', name: '復生' }, { month: '2027-01', name: '詩涵' }, { month: '2027-02', name: '', line: 'Rui' }, { month: '2027-03', name: '孟含' }];
+  const ROSTER = get('cl_mock_roster', JSON.stringify([{ month: '2026-12', name: '復生' }, { month: '2027-01', name: '詩涵' }, { month: '2027-02', name: 'Rosa', line: 'Rui' }, { month: '2027-03', name: '孟含' }]));
   const dutyShow = x => x ? { month: x.month, name: x.name || x.line } : null;
   const pins = get('cl_mock_pins', '{}');
   const sessions = get('cl_mock_sessions', '[]');
@@ -69,8 +69,10 @@ function mockApi(r) {
       summary: { start: sum.start, deadline: sum.deadline, count: sum.count, need: sum.need }, homework, hwOpen, now: Date.now(),
       certs: certs[name] ? { [name]: certs[name] } : {}, names: [name], counts: { [name]: { count: sum.count, start: sum.start, deadline: sum.deadline } }, duty: CL.dutyMonths(ROSTER, name, Date.now()) }; // 只給本人（同後台）
   };
-  if (['stats', 'saveSession', 'override', 'photo', 'certSaveT', 'certConfirm', 'hwGetT'].includes(r.action)) {
+  if (['stats', 'saveSession', 'override', 'photo', 'certSaveT', 'certConfirm', 'hwGetT', 'rosterSave', 'memberAdd'].includes(r.action)) {
     if (r.key !== 'test') return { ok: false, error: 'key' };
+    if (r.action === 'rosterSave') { const rows = (r.roster || []).map(x => ({ month: x.month, name: x.name || '', line: x.line || '' })); if (rows.some(x => !/^\d{4}-\d{2}$/.test(x.month) || (x.name && !NAMES.includes(x.name)))) return { ok: false, error: 'roster' }; put('cl_mock_roster', rows); return { ok: true, roster: rows }; }
+    if (r.action === 'memberAdd') { const n = String(r.name || '').trim(); if (!n) return { ok: false, error: 'name' }; if (NAMES.includes(n)) return { ok: false, error: 'exists' }; put('cl_mock_extra', get('cl_mock_extra', '[]').concat([n])); return { ok: true }; }
     if (r.action === 'saveSession') {
       const x = r.session; const id = x.id || ('S' + x.date.replace(/-/g, '') + x.start.replace(':', ''));
       const i = sessions.findIndex(s => s.id === id); const row = { ...(i >= 0 ? sessions[i] : {}), ...x, id, code: i >= 0 ? sessions[i].code : String(Math.floor(1000 + Math.random() * 9000)) };
@@ -81,7 +83,7 @@ function mockApi(r) {
     if (r.action === 'certSaveT' || r.action === 'certConfirm') { certs[r.name] = { data: r.action === 'certSaveT' ? r.data : (certs[r.name] || {}).data || {}, status: '已確認', time: '今天' }; put('cl_mock_certs', certs); return { ok: true, certs }; }
     if (r.action === 'photo') { const x = sessions.find(s => s.id === r.sid); x.photoDone = !r.clear; x.photoNames = r.clear ? [] : r.names; put('cl_mock_sessions', sessions); return { ok: true }; }
     if (r.action === 'override') { overrides.push({ sid: r.sid, name: r.name, result: r.result, reason: r.reason }); put('cl_mock_overrides', overrides); return { ok: true }; }
-    return { ok: true, names: NAMES, members: NAMES.map(n => ({ name: n, term: LEFT.includes(n) ? '第一、二期' : '第四期', left: LEFT.includes(n) })), sessions, signins, overrides, homework, hwOpen, certs };
+    return { ok: true, names: NAMES, members: NAMES.map(n => ({ name: n, term: LEFT.includes(n) ? '第一、二期' : '第四期', left: LEFT.includes(n) })), sessions, signins, overrides, homework, hwOpen, certs, roster: ROSTER };
   }
   const liveNow = () => sessions.filter(s => { const w = CL.window(s); return Date.now() >= w.open && Date.now() <= w.close; });
   if (r.action === 'today') {
