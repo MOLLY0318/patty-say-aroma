@@ -124,6 +124,18 @@ var CL = {
     return out;
   },
 
+  // ---- 每月輪值（Molly 2026-12-07）：roster＝[{month:'2027-01', name:'詩涵', line:'LINE 名稱'}]
+  // 輪值的人從前一個月 1 號起，到那個月結束，登入後看得到主領人區塊、可以填那個月的場次
+  monthOf: function (ms) { return new Date(ms + 8 * 3600000).toISOString().slice(0, 7); },
+  prevMonth: function (m) { var y = Number(m.slice(0, 4)), n = Number(m.slice(5, 7)) - 1; if (n < 1) { n = 12; y--; } return y + '-' + (n < 10 ? '0' : '') + n; },
+  nextMonth: function (m) { var y = Number(m.slice(0, 4)), n = Number(m.slice(5, 7)) + 1; if (n > 12) { n = 1; y++; } return y + '-' + (n < 10 ? '0' : '') + n; },
+  dutyMonths: function (roster, name, now) {
+    var cur = CL.monthOf(now);
+    return (roster || []).filter(function (r) { return r.name && r.name === name && (r.month === cur || CL.prevMonth(r.month) === cur); })
+      .map(function (r) { return r.month; });
+  },
+  dutyOf: function (roster, month) { return (roster || []).filter(function (r) { return r.month === month; })[0] || null; },
+
   addYears: function (iso, y) {
     var p = iso.split('-');
     if (p[1] === '02' && p[2] === '29') return (Number(p[0]) + y) + '-03-01'; // 閏日起算，期限算到隔年 2/28 為止

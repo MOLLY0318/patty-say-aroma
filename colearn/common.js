@@ -52,6 +52,9 @@ function mockApi(r) {
   const ACTIVE = ['小馨子', '寰兒', 'Irene', '玥泫', '欣妤', '復生', '寶妹', '孟含', '詩涵', '葵', '香君', 'Rosa', '南瓜'];
   const LEFT = ['怡君', '妍晞', 'vina', '偲維', 'Rose'];
   const NAMES = ACTIVE.concat(LEFT);
+  // 測試模式的輪值表（正式版在試算表「輪值」分頁）
+  const ROSTER = [{ month: '2026-12', name: '復生' }, { month: '2027-01', name: '詩涵' }, { month: '2027-02', name: '', line: 'Rui' }, { month: '2027-03', name: '孟含' }];
+  const dutyShow = x => x ? { month: x.month, name: x.name || x.line } : null;
   const pins = get('cl_mock_pins', '{}');
   const sessions = get('cl_mock_sessions', '[]');
   const signins = get('cl_mock_signins', '[]');
@@ -64,7 +67,7 @@ function mockApi(r) {
     const st = statusOf(); const sum = CL.memberSummary(name, sessions, st);
     return { ok: true, sessions, mine: Object.fromEntries(sessions.map(s => [s.id, st[s.id].people[name]])),
       summary: { start: sum.start, deadline: sum.deadline, count: sum.count, need: sum.need }, homework, hwOpen, now: Date.now(),
-      certs: certs[name] ? { [name]: certs[name] } : {}, names: [name], counts: { [name]: { count: sum.count, start: sum.start, deadline: sum.deadline } } }; // 只給本人（同後台）
+      certs: certs[name] ? { [name]: certs[name] } : {}, names: [name], counts: { [name]: { count: sum.count, start: sum.start, deadline: sum.deadline } }, duty: CL.dutyMonths(ROSTER, name, Date.now()) }; // 只給本人（同後台）
   };
   if (['stats', 'saveSession', 'override', 'photo', 'certSaveT', 'certConfirm', 'hwGetT'].includes(r.action)) {
     if (r.key !== 'test') return { ok: false, error: 'key' };
@@ -94,7 +97,7 @@ function mockApi(r) {
     const st = statusOf(); const sum = CL.memberSummary(r.name, sessions, st);
     return { ok: true, session: s, status: st[s.id].people[r.name], summary: { start: sum.start, deadline: sum.deadline, count: sum.count, need: sum.need } };
   }
-  if (r.action === 'overview') return { ok: true, sessions: sessions.map(s => ({ date: s.date, start: s.start, lead: s.lead, cases: s.cases })) };
+  if (r.action === 'overview') { const cur = CL.monthOf(Date.now()); return { ok: true, sessions: sessions.map(s => ({ date: s.date, start: s.start, lead: s.lead, cases: s.cases })), dutyNow: dutyShow(CL.dutyOf(ROSTER, cur)), dutyNext: dutyShow(CL.dutyOf(ROSTER, CL.nextMonth(cur))) }; }
   if (r.action === 'roster') return { ok: true, students: ACTIVE.map(n => ({ name: n, claimed: !!pins[n] })) };
   if (!NAMES.includes(r.name)) return { ok: false, error: 'name' };
   if (!/^\d{4}$/.test(r.pin || '')) return { ok: false, error: 'pinformat' };
@@ -107,6 +110,7 @@ function mockApi(r) {
     const x = r.session || {}; const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     if (x.date < today) return { ok: false, error: 'past' };
     if (!['10:00', '20:00'].includes(x.start)) return { ok: false, error: 'slot' };
+    if (!CL.dutyMonths(ROSTER, r.name, Date.now()).includes(String(x.date).slice(0, 7))) return { ok: false, error: 'notduty' };
     const cases = (x.cases || []).filter(c => (c.oils || []).some(Boolean)).slice(0, 2); if (!cases.length) return { ok: false, error: 'nooil' };
     let old = x.id ? sessions.find(s => s.id === x.id) : null; if (x.id && (!old || old.old || old.lead !== r.name)) return { ok: false, error: 'notmine' };
     const id = old ? old.id : 'S' + x.date.replace(/-/g, '') + x.start.replace(':', '');
