@@ -373,7 +373,7 @@ function renderRecipe() {
       const taken = state.draft.some((y, j) => j !== i && y.oil === o);
       return `<option value="${esc(o)}" ${x.oil === o ? 'selected' : ''} ${taken ? 'disabled' : ''}>${esc(o)}</option>`;
     }).join('');
-    return `<div class="recipe-row"><h3>${'①②③'[i]} ${label}</h3>` +
+    return `<div class="recipe-row"><h3>${'③②①'[i]} ${label}</h3>` +
       `<div class="recipe-line"><select data-i="${i}" data-k="oil" aria-label="${label}的精油"><option value="">選精油</option>${opts}</select>` +
       `<label class="drops"><input type="number" inputmode="numeric" min="1" max="60" step="1" data-i="${i}" data-k="drops" value="${esc(x.drops)}" aria-label="${label}的滴數"> 滴</label></div>` +
       `<div class="choices">${['自己', '老師'].map(v => `<button type="button" class="choice" data-i="${i}" data-src="${v}" aria-pressed="${x.src === v}">用${v}的</button>`).join('')}</div></div>`;
