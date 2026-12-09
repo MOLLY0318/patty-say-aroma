@@ -182,7 +182,7 @@ function renderRecipes() {
     return { filled: !!r, teacher: tPending ? null : Math.round(teacher), molly };
   };
   let sumT = 0, sumM = 0, anyPending = false;
-  $('recipes').innerHTML = `<tr><th>學員</th>${RECIPE.slots.map(s => `<th>${s}</th>`).join('')}<th>植物油</th><th>付老師</th><th>付小馨子</th></tr>` +
+  $('recipes').innerHTML = `<tr><th>學員</th>${RECIPE.slots.map((s, i) => `<th>${'③②①'[i]} ${s}</th>`).join('')}<th>植物油</th><th>付老師</th><th>付小馨子</th></tr>` +
     state.students.map(n => {
       const r = state.recipes[n];
       const x = split(n);
