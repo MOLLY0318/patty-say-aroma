@@ -85,6 +85,30 @@
     <div id="after-dl"></div>
   </section>
 
+  <!-- 第4堂後：用油與諮詢（2026-12-09 老師交代） -->
+  <section class="card hidden" id="step-after">
+    <h2>第4堂後：用油與第一次諮詢</h2>
+    <h3>用油</h3>
+    <ul class="info">
+      <li>回去後停掉其他精油，只用自己的側寫油。</li>
+      <li>上完第4堂的隔天起，每天至少用 <b>5ml</b>，次數不限。量要夠、抹得密集，才感覺得出油在給你什麼訊息。</li>
+      <li>用油部位請對照自己的筆記（看自己是呼吸系統還是消化系統偏多）。</li>
+      <li>油不夠了：跟班長說要加購，或跟老師約時間調油；自己有油也可以自己買來加。</li>
+      <li>過程中有任何不舒服、用油的問題，隨時在群組說，不用等到上課。</li>
+    </ul>
+    <h3>約第一次諮詢（每 7 天聯繫一次）</h3>
+    <p class="muted" style="margin:0 0 4px"><b>週三班</b>：請在 <b>12/16（三）</b>前約好時間。老師 12/17、12/18 在台東，可以約：</p>
+    <ul class="info">
+      <li>12/16（三）下午</li>
+      <li>12/17（四）下午或晚上</li>
+      <li>12/18（五）早上</li>
+      <li>最晚不要超過 12/18（五）。12/15（二）老師不建議約，資料還沒準備好；除非 12/12～12/14 完全沒有感覺，才約週二。</li>
+    </ul>
+    <p class="muted" style="margin:8px 0 4px"><b>週六班</b>：時段等 12/12 上課時老師說明，會再更新在這裡。</p>
+    <h3>加老師 LINE</h3>
+    <p class="muted" style="margin:0">請先加老師的個人 LINE。老師的 LINE 有防騷擾設定，要確認彼此都加到好友。之後每週一次、約 1 小時的晤談會用 LINE 進行。請在群組敲時間。</p>
+  </section>
+
   <!-- 配方（第4堂） -->
   <section class="card hidden" id="step-recipe">
     <h2>我的精油側寫配方</h2>
@@ -160,7 +184,7 @@ const store = {
   del(k) { try { localStorage.removeItem(k); } catch (e) {} },
 };
 const state = { roster: [], name: '', pin: '', claimed: false, agreed: false, latest: {}, handouts: [], idx: currentIndex(), day: '', mode: '', recipe: null, prices: {}, draft: null };
-const LOGGED_IN = ['step-form', 'step-recipe', 'step-dl', 'step-info'];
+const LOGGED_IN = ['step-form', 'step-after', 'step-recipe', 'step-dl', 'step-info'];
 
 function show(id, on = true) { $(id).classList.toggle('hidden', !on); }
 function only(ids) {
