@@ -29,8 +29,14 @@ const RECIPE = {
   oils: ['乳香', '大西洋雪松', '大馬士革玫瑰', '安息香', '完全依蘭', '小茴香', '小豆蔻', '山雞椒', '岩蘭草', '廣藿香', '德國洋甘菊', '快樂鼠尾草', '摩洛哥茉莉', '月桂', '杜松果', '橙花', '檸檬', '檸檬香茅', '歐洲赤松', '沒藥', '波旁天竺葵', '澳洲尤加利', '牛膝草', '玫瑰草', '甜橙', '甜茴香', '百里酚百里香', '真正薰衣草', '穗甘松', '絲柏', '維吉尼亞雪松', '義大利永久花', '肉豆蔻', '胡椒薄荷', '芫荽籽', '苦橙葉', '茶樹', '葡萄柚', '薑', '藏茴香', '西伯利亞冷杉', '西洋蓍草', '桉油醇迷迭香', '錫蘭肉桂', '香蜂草', '香檸檬', '甜馬鬱蘭', '黑雲杉'],
   plantPrice: { '自備': 0, '普羅芳頂級複方基底油': 832, '普羅芳甜杏仁油': 767 },
   teacherPlant: '老師提供植物油', // 老師填每 1ml 的價錢（2026-12-29 Molly 決定）
-  plantMl: 100, // 每人調 100ml
+  plantMl: 100, // 沒註明毫升數就算 100ml
 };
+// 跟老師買幾 ml：試算表「回覆」植物油欄寫「老師提供」＝100ml，「老師提供 30ml」＝30ml；不是老師的回傳 0（2026-12-29 Molly）
+function teacherMl(plant) {
+  const m = /^老師提供(?:\s*(\d+(?:\.\d+)?)\s*ml)?$/i.exec(plant || '');
+  return m ? Number(m[1] || RECIPE.plantMl) : 0;
+}
+const plantKind = plant => teacherMl(plant) ? '老師提供' : (plant || '');
 // 材料費：只算「老師的」精油（滴數 × 每滴價格）＋植物油；還沒定價的列為待定
 function recipeCost(rec, plant, prices) {
   prices = prices || {};
@@ -41,9 +47,9 @@ function recipeCost(rec, plant, prices) {
     lines.push({ label: `${RECIPE.slots[i]}｜${x.oil} ${x.drops} 滴`, note: p == null ? '' : `每滴 ${p} 元`, amount: p == null ? null : p * x.drops });
   });
   if (plant && plant !== '自備') {
-    const perMl = prices[RECIPE.teacherPlant];
-    const amt = plant === '老師提供' ? (perMl == null ? null : perMl * RECIPE.plantMl) : RECIPE.plantPrice[plant];
-    lines.push({ label: `植物油｜${plant}`, note: plant === '老師提供' ? (perMl == null ? '' : `每 1ml ${perMl} 元 × ${RECIPE.plantMl}ml`) : '65 折', amount: amt == null ? null : Number(amt) });
+    const perMl = prices[RECIPE.teacherPlant], ml = teacherMl(plant);
+    const amt = ml ? (perMl == null ? null : perMl * ml) : RECIPE.plantPrice[plant];
+    lines.push({ label: `植物油｜${plant}`, note: ml ? (perMl == null ? '' : `每 1ml ${perMl} 元 × ${ml}ml`) : '65 折', amount: amt == null ? null : Number(amt) });
   }
   const pending = lines.some(l => l.amount === null);
   return { lines, pending, total: pending ? null : Math.round(lines.reduce((t, l) => t + l.amount, 0)) };

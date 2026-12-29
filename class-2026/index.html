@@ -175,7 +175,7 @@
   </section>
 </main>
 
-<script src="common.js?v=21"></script>
+<script src="common.js?v=22"></script>
 <script>
 const $ = id => document.getElementById(id);
 const store = {
@@ -340,8 +340,8 @@ function renderChoices() {
   if (needOil) {
     const closed = oilClosed(s);
     $('oils').innerHTML = s.oils.map(o => {
-      const off = locked || (closed && state.oil !== o.v);
-      return `<button type="button" class="choice" data-oil="${esc(o.v)}" aria-pressed="${state.oil === o.v}" ${off ? 'disabled' : ''}>${o.img ? `<img class="oil-img" src="${esc(o.img)}" alt="${esc(o.t)}">` : ''}${esc(o.t)}<small>${esc(o.sub)}</small>${o.ing ? `<small class="oil-ing">${esc(o.ing)}</small>` : ''}</button>`;
+      const off = locked || (closed && plantKind(state.oil) !== o.v);
+      return `<button type="button" class="choice" data-oil="${esc(o.v)}" aria-pressed="${plantKind(state.oil) === o.v}" ${off ? 'disabled' : ''}>${o.img ? `<img class="oil-img" src="${esc(o.img)}" alt="${esc(o.t)}">` : ''}${esc(o.t)}<small>${esc(o.sub)}</small>${o.ing ? `<small class="oil-ing">${esc(o.ing)}</small>` : ''}</button>`;
     }).join('') + (closed ? `<p class="muted" style="flex-basis:100%">植物油已在 12/8（二）晚上 8 點截止${state.oil ? '' : '，還沒選的請直接私訊小馨子'}。</p>` : '');
   }
 }
@@ -403,7 +403,7 @@ function renderRecipe() {
       `<div class="choices">${['自己', '老師'].map(v => `<button type="button" class="choice" data-i="${i}" data-src="${v}" aria-pressed="${x.src === v}">用${v}的</button>`).join('')}</div></div>`;
   }).join('');
   const plant = myPlant();
-  $('recipe-plant').innerHTML = `<p><b>植物油 100ml：</b>${plant ? esc(plant) : '還沒選（第4堂出席表單第③題）'}</p>`;
+  $('recipe-plant').innerHTML = `<p><b>植物油：</b>${plant ? esc(plant) : '還沒選（第4堂出席表單第③題）'}</p>`;
   renderRecipeCost();
 }
 function renderRecipeCost() {

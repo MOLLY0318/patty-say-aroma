@@ -78,7 +78,7 @@
   <div class="alert hidden" id="err"></div>
 </main>
 
-<script src="common.js?v=21"></script>
+<script src="common.js?v=22"></script>
 <script>
 const $ = id => document.getElementById(id);
 const key = new URLSearchParams(location.search).get('k') || '';
@@ -134,7 +134,8 @@ function render() {
     state.students.forEach(n => {
       const m = (state.latest[n] || {})[s.key];
       if (!m || m.day === '請假') return;
-      if (m.oil && by[m.oil]) by[m.oil].push(n); else none.push(n);
+      const ml = teacherMl(m.oil), kind = ml ? '老師提供' : m.oil;
+      if (kind && by[kind]) by[kind].push(ml && ml !== RECIPE.plantMl ? `${n}（${ml}ml）` : n); else none.push(n);
     });
     $('oil-stats').innerHTML = s.oils.map(o =>
       `<div class="stat"><span>${esc(o.t)}</span><span class="n ${by[o.v].length ? '' : 'zero'}">${by[o.v].length}</span></div>` +
@@ -160,11 +161,11 @@ function renderRecipes() {
     (use[x.oil] = use[x.oil] || { drops: 0, who: [] }).drops += x.drops; use[x.oil].who.push(n);
   }));
   const oils = Object.keys(use).sort(new Intl.Collator('zh-TW-u-co-stroke').compare);
-  const needPlant = state.students.some(n => plantOf(n) === '老師提供');
+  const needPlant = state.students.some(n => teacherMl(plantOf(n)));
   const row = (k, label, sub) => `<div class="price-row"><span>${esc(label)}<small class="muted" style="display:block">${esc(sub)}</small></span>` +
     `<input type="number" inputmode="decimal" min="0" step="any" data-price="${esc(k)}" value="${state.prices[k] ?? ''}" aria-label="${esc(label)}價格"> 元</div>`;
   $('price-rows').innerHTML = (oils.map(o => row(o, o, `共 ${use[o].drops} 滴｜${use[o].who.join('、')}`)).join('') +
-    (needPlant ? row(RECIPE.teacherPlant, '老師提供植物油（每 1ml）', `系統會乘上每人 ${RECIPE.plantMl}ml｜` + state.students.filter(n => plantOf(n) === '老師提供').join('、')) : '')) ||
+    (needPlant ? row(RECIPE.teacherPlant, '老師提供植物油（每 1ml）', '系統會乘上每人的毫升數｜' + state.students.filter(n => teacherMl(plantOf(n))).map(n => `${n} ${teacherMl(plantOf(n))}ml`).join('、')) : '')) ||
     '<p class="muted">目前還沒有學員選用老師的精油或植物油。</p>';
   show('price-btn', oils.length > 0 || needPlant);
   show('price-card', recipeShown()); show('recipe-card', recipeShown());
@@ -174,9 +175,9 @@ function renderRecipes() {
     const r = state.recipes[n], plant = plantOf(n);
     const oils = r ? recipeCost(r, '', state.prices) : { lines: [], pending: false, total: 0 };
     let teacher = oils.pending ? null : oils.total, tPending = oils.pending;
-    if (plant === '老師提供') {
+    if (teacherMl(plant)) {
       const v = state.prices[RECIPE.teacherPlant];
-      if (v == null) { tPending = true; teacher = null; } else if (teacher != null) teacher += Number(v) * RECIPE.plantMl;
+      if (v == null) { tPending = true; teacher = null; } else if (teacher != null) teacher += Number(v) * teacherMl(plant);
     }
     const molly = RECIPE.plantPrice[plant] && plant !== '自備' ? RECIPE.plantPrice[plant] : 0;
     return { filled: !!r, teacher: tPending ? null : Math.round(teacher), molly };
@@ -188,7 +189,7 @@ function renderRecipes() {
       const x = split(n);
       if (x.teacher == null) anyPending = true; else sumT += x.teacher;
       sumM += x.molly;
-      const tCell = !x.filled && plantOf(n) !== '老師提供' ? '還沒填' : x.teacher == null ? '待定價' : money(x.teacher) + (x.filled ? '' : '（配方還沒填）');
+      const tCell = !x.filled && !teacherMl(plantOf(n)) ? '還沒填' : x.teacher == null ? '待定價' : money(x.teacher) + (x.filled ? '' : '（配方還沒填）');
       return `<tr><td>${esc(n)}</td>${RECIPE.slots.map((_, i) => `<td class="${r ? '' : 'empty'}">${r ? cell(r.slots[i]) : '－'}</td>`).join('')}` +
         `<td>${esc(plantOf(n) || '－')}</td><td>${tCell}</td><td>${x.molly ? money(x.molly) : '－'}</td></tr>`;
     }).join('') +
