@@ -112,7 +112,8 @@
       <a class="cal-signup" href="https://forms.gle/JuxCuTTRr4M5cdXAA" target="_blank" rel="noopener">我要報名 →</a>
     </div>
   </div>
-  <div class="cal-item">
+  <!-- 讀不到共學系統時的備用內容；平常由 colearn-calendar.js 自動更新 -->
+  <div class="cal-item" data-colearn="fallback">
     <div class="cal-date"><div class="day">16</div><div class="weekday">六</div></div>
     <div class="cal-body">
       <span class="cal-tag">精油側寫師線上共學</span> <span class="cal-tag cal-tag-internal">內部訓練</span>
@@ -297,4 +298,5 @@
     if (!visible) h.style.display = 'none';
   });
 })();
-</script></body></html>
+</script>
+<script src="colearn-calendar.js"></script></body></html>
